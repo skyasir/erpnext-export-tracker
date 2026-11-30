@@ -1,4 +1,4 @@
-"""Register the Proforma Invoice as a document we sell on.
+"""Register the Proforma as a document we sell on.
 
 ERPNext and India Compliance both decide how to treat a document by matching its
 name against lists of selling doctypes. Those lists govern which price list
@@ -14,7 +14,7 @@ the order, and why picking an item answered "Invalid doctype".
 Registration runs from the before_request and before_job hooks, so the lists are
 in place for whatever the worker handles next. It cannot rely on the controller
 module being imported: pricing and item details are fetched through their own
-whitelisted methods, which build no Proforma Invoice and so import no
+whitelisted methods, which build no Proforma and so import no
 controller. That is why this worked on a worker that had already saved one and
 failed on a fresh one. The controller imports this module too, which covers
 `bench console`, tests and anything else running outside a request.
@@ -25,7 +25,7 @@ such doctype, so no document can name it and the permission check behind these
 lists still refuses.
 """
 
-DOCTYPE = "Proforma Invoice"
+DOCTYPE = "Proforma"
 
 # module globals are per process; once patched they stay patched
 _registered = False

@@ -25,16 +25,22 @@
   "parties_section",
   "consignee_name",
   "consignee_address",
+  "consignee_contact_person",
+  "consignee_phone",
   "consignee_email",
-  "column_break_notify",
-  "notify_name",
-  "notify_address",
-  "notify_email",
   "column_break_parties",
   "buyer_same_as_consignee",
   "buyer_name",
   "buyer_address",
+  "buyer_contact_person",
+  "buyer_phone",
   "buyer_email",
+  "column_break_notify",
+  "notify_name",
+  "notify_address",
+  "notify_contact_person",
+  "notify_phone",
+  "notify_email",
   "carriage_section",
   "mode",
   "shipment_type",
@@ -414,7 +420,7 @@
   {
    "fieldname": "parties_section",
    "fieldtype": "Section Break",
-   "label": "Consignee & Buyer"
+   "label": "Consignee, Buyer & Notify Party"
   },
   {
    "fieldname": "consignee_name",
@@ -424,32 +430,25 @@
   {
    "fieldname": "consignee_address",
    "fieldtype": "Small Text",
-   "label": "Consignee Address"
+   "label": "Address (as printed)"
+  },
+  {
+   "fieldname": "consignee_contact_person",
+   "label": "Contact Person",
+   "fieldtype": "Data",
+   "length": 100
+  },
+  {
+   "fieldname": "consignee_phone",
+   "label": "Phone",
+   "fieldtype": "Data",
+   "options": "Phone",
+   "length": 40
   },
   {
    "fieldname": "consignee_email",
    "fieldtype": "Data",
-   "label": "Consignee Email",
-   "options": "Email"
-  },
-  {
-   "fieldname": "column_break_notify",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "notify_name",
-   "fieldtype": "Data",
-   "label": "Notify Party"
-  },
-  {
-   "fieldname": "notify_address",
-   "fieldtype": "Small Text",
-   "label": "Notify Address"
-  },
-  {
-   "fieldname": "notify_email",
-   "fieldtype": "Data",
-   "label": "Notify Email",
+   "label": "Email",
    "options": "Email"
   },
   {
@@ -472,13 +471,61 @@
    "depends_on": "eval:!doc.buyer_same_as_consignee",
    "fieldname": "buyer_address",
    "fieldtype": "Small Text",
-   "label": "Buyer Address"
+   "label": "Address (as printed)"
+  },
+  {
+   "fieldname": "buyer_contact_person",
+   "label": "Contact Person",
+   "fieldtype": "Data",
+   "depends_on": "eval:!doc.buyer_same_as_consignee",
+   "length": 100
+  },
+  {
+   "fieldname": "buyer_phone",
+   "label": "Phone",
+   "fieldtype": "Data",
+   "options": "Phone",
+   "depends_on": "eval:!doc.buyer_same_as_consignee",
+   "length": 40
   },
   {
    "depends_on": "eval:!doc.buyer_same_as_consignee",
    "fieldname": "buyer_email",
    "fieldtype": "Data",
-   "label": "Buyer Email",
+   "label": "Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "column_break_notify",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "notify_name",
+   "fieldtype": "Data",
+   "label": "Notify Party Name"
+  },
+  {
+   "fieldname": "notify_address",
+   "fieldtype": "Small Text",
+   "label": "Address (as printed)"
+  },
+  {
+   "fieldname": "notify_contact_person",
+   "label": "Contact Person",
+   "fieldtype": "Data",
+   "length": 100
+  },
+  {
+   "fieldname": "notify_phone",
+   "label": "Phone",
+   "fieldtype": "Data",
+   "options": "Phone",
+   "length": 40
+  },
+  {
+   "fieldname": "notify_email",
+   "fieldtype": "Data",
+   "label": "Email",
    "options": "Email"
   },
   {
@@ -1890,7 +1937,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-07-30 10:00:00.000000",
+ "modified": "2026-11-20 10:20:45.502300",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Shipment",

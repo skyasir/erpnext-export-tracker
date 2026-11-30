@@ -4,6 +4,7 @@ from frappe.model.mapper import get_mapped_doc
 
 from erpnext.controllers.selling_controller import SellingController
 
+from erpnext_export_tracker.parties import copy_party, field_pairs, fill_parties
 from erpnext_export_tracker.selling_doctype import register as register_selling_doctype
 
 # harmless if app load already did it; this module is also imported on its own
@@ -14,12 +15,8 @@ register_selling_doctype()
 # The export block only. Items, taxes and totals reach the order through the
 # mapper; these are the fields the proforma keeps agreeing with it afterwards.
 EXPORT_FIELDS = {
-	"consignee_name": "custom_consignee_name",
-	"consignee_address": "custom_consignee_address",
-	"buyer_name": "custom_buyer_name",
-	"buyer_address": "custom_buyer_address",
-	"notify_name": "custom_notify_name",
-	"notify_address": "custom_notify_address",
+	# Consignee, Buyer and Notify Party: Customer, Address, Contact and their text
+	**dict(field_pairs("", "custom_")),
 	"port_of_discharge": "custom_port_of_discharge",
 	"final_destination": "custom_final_destination",
 	"country_of_final_destination": "custom_country_of_final_destination",
@@ -27,7 +24,7 @@ EXPORT_FIELDS = {
 }
 
 
-class ProformaInvoice(SellingController):
+class Proforma(SellingController):
 	"""A proforma is a Sales Order that has not been agreed yet.
 
 	It extends SellingController rather than reimplementing anything, so pricing
@@ -80,6 +77,7 @@ class ProformaInvoice(SellingController):
 		self.set_party()
 		super().validate()
 		self.set_status()
+		fill_parties(self)
 		self.sync_buyer()
 		self.validate_export_details()
 
@@ -92,6 +90,7 @@ class ProformaInvoice(SellingController):
 	def on_update_after_submit(self):
 		# validate() does not run on a submitted document, so the mirroring the
 		# checkbox does has to be repeated before the order is updated
+		fill_parties(self)
 		self.sync_buyer()
 		self.push_to_sales_order()
 
@@ -106,8 +105,7 @@ class ProformaInvoice(SellingController):
 
 	def sync_buyer(self):
 		if self.is_export and self.buyer_same_as_consignee:
-			self.buyer_name = self.consignee_name
-			self.buyer_address = self.consignee_address
+			copy_party(self, "consignee", "buyer")
 
 	def validate_export_details(self):
 		if not self.is_export:
@@ -160,7 +158,7 @@ class ProformaInvoice(SellingController):
 def make_sales_order(source_name, target_doc=None):
 	"""The order the proforma turned into.
 
-	Proforma Invoice Item is a copy of Sales Order Item field for field, and both
+	Proforma Item is a copy of Sales Order Item field for field, and both
 	documents share Sales Taxes and Charges, so items, taxes, discount and totals
 	copy across untouched. Returned unsaved: delivery date and warehouse are the
 	order's business, not the proforma's.
@@ -180,16 +178,16 @@ def make_sales_order(source_name, target_doc=None):
 		target.run_method("calculate_taxes_and_totals")
 
 	target = get_mapped_doc(
-		"Proforma Invoice",
+		"Proforma",
 		source_name,
 		{
-			"Proforma Invoice": {
+			"Proforma": {
 				"doctype": "Sales Order",
 				"field_map": {"transaction_date": "transaction_date"},
 				"field_no_map": ["naming_series", "status", "valid_till", "amended_from"],
 				"validation": {"docstatus": ["=", 1]},
 			},
-			"Proforma Invoice Item": {
+			"Proforma Item": {
 				"doctype": "Sales Order Item",
 				"field_no_map": ["delivery_date"],
 			},
@@ -235,7 +233,7 @@ def _convert_party_to_customer(proforma):
 def make_proforma_invoice(source_name, target_doc=None):
 	"""The proforma a quotation turned into.
 
-	Quotation -> Proforma Invoice -> Sales Order is the whole selling chain here,
+	Quotation -> Proforma -> Sales Order is the whole selling chain here,
 	and each step is a straight copy: the proforma carries the order's structure
 	and the quotation's own item and tax tables map onto it field for field.
 
@@ -250,6 +248,14 @@ def make_proforma_invoice(source_name, target_doc=None):
 		target.party_name = source.party_name
 		target.opportunity = source.opportunity
 		target.quotation = source.name
+		# an export quotation's block carries over: parties, ports and terms
+		if source.get("custom_is_export"):
+			target.is_export = 1
+			for field, custom in EXPORT_FIELDS.items():
+				if source.get(custom):
+					target.set(field, source.get(custom))
+			if source.get("custom_buyer") or source.get("custom_buyer_name"):
+				target.buyer_same_as_consignee = 0
 		target.run_method("set_missing_values")
 		target.run_method("calculate_taxes_and_totals")
 
@@ -258,7 +264,7 @@ def make_proforma_invoice(source_name, target_doc=None):
 		source_name,
 		{
 			"Quotation": {
-				"doctype": "Proforma Invoice",
+				"doctype": "Proforma",
 				"field_map": {
 					"transaction_date": "transaction_date",
 					"quotation_to": "proforma_to",
@@ -269,7 +275,7 @@ def make_proforma_invoice(source_name, target_doc=None):
 				"validation": {"docstatus": ["=", 1]},
 			},
 			"Quotation Item": {
-				"doctype": "Proforma Invoice Item",
+				"doctype": "Proforma Item",
 				"field_no_map": ["delivery_date"],
 			},
 			"Sales Taxes and Charges": {"doctype": "Sales Taxes and Charges"},

@@ -9,6 +9,14 @@
 {%- endfor -%}
 {%- macro txt(v) -%}{{ (v or "") | replace("&", "&amp;") }}{%- endmacro -%}
 {%- macro blk(v) -%}{{ (v or "") | replace("&", "&amp;") | replace("\n", "<br>") }}{%- endmacro -%}
+{%- macro contact(p, prefix="") -%}
+{%- set person = doc.get(prefix ~ p ~ "_contact_person") -%}
+{%- set phone = doc.get(prefix ~ p ~ "_phone") -%}
+{%- set email = doc.get(prefix ~ p ~ "_email") -%}
+{%- if person %}<br>ATTN: {{ txt(person) }}{% endif -%}
+{%- if phone %}<br>TEL: {{ txt(phone) }}{% endif -%}
+{%- if email %}<br>EMAIL: {{ txt(email) }}{% endif -%}
+{%- endmacro -%}
 
 <style>
 	.ei { width: 100%; border-collapse: collapse; font-family: Arial, Helvetica, sans-serif;
@@ -70,11 +78,12 @@
 		<td colspan="3">
 			<span class="b">{{ txt(doc.custom_consignee_name or doc.customer_name) }}</span><br>
 			{{ blk(doc.custom_consignee_address or doc.address_display) }}
+			{{ contact("consignee", "custom_") }}
 		</td>
 		<td colspan="5">
 			<span class="b">{{ txt(doc.custom_notify_name or doc.custom_buyer_name or doc.custom_consignee_name or doc.customer_name) }}</span><br>
 			{{ blk(doc.custom_notify_address or doc.custom_buyer_address or doc.custom_consignee_address) }}
-			{% if doc.custom_notify_email %}<br>EMAIL: {{ doc.custom_notify_email }}{% endif %}
+			{{ contact("notify" if doc.custom_notify_name else ("buyer" if doc.custom_buyer_name else "consignee"), "custom_") }}
 		</td>
 	</tr>
 

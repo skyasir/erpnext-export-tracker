@@ -2,6 +2,8 @@ frappe.ui.form.on("Sales Invoice", {
 	custom_is_export(frm) {
 		if (!frm.doc.custom_is_export) return;
 
+		// the invoice carries its parties as text; they come from the order or
+		// the shipment, so only the name is defaulted here
 		if (!frm.doc.custom_consignee_name) {
 			frm.set_value("custom_consignee_name", frm.doc.customer_name);
 		}
@@ -25,13 +27,17 @@ frappe.ui.form.on("Sales Invoice", {
 		if (!frm.doc.custom_export_shipment) return;
 
 		frappe.db.get_doc("Export Shipment", frm.doc.custom_export_shipment).then((shipment) => {
-			const map = {
-				custom_consignee_name: shipment.consignee_name,
-				custom_consignee_address: shipment.consignee_address,
-				custom_buyer_name: shipment.buyer_same_as_consignee ? null : shipment.buyer_name,
-				custom_buyer_address: shipment.buyer_same_as_consignee
-					? null
-					: shipment.buyer_address,
+			const map = {};
+			// Consignee, Buyer and Notify Party with their Customer, Address and
+			// Contact; the buyer only when it is not the consignee
+			for (const party of ["consignee", "buyer", "notify"]) {
+				if (party === "buyer" && shipment.buyer_same_as_consignee) continue;
+				for (const suffix of ["", "_name", "_address_name", "_address", "_contact",
+					"_contact_person", "_phone", "_email"]) {
+					map[`custom_${party}${suffix}`] = shipment[`${party}${suffix}`];
+				}
+			}
+			Object.assign(map, {
 				custom_pre_carriage_by: shipment.pre_carriage_by,
 				custom_place_of_receipt: shipment.place_of_receipt,
 				custom_port_of_loading: shipment.port_of_loading,
@@ -45,12 +51,16 @@ frappe.ui.form.on("Sales Invoice", {
 				custom_gross_weight: shipment.gross_weight,
 				custom_no_of_packages: shipment.no_of_packages,
 				custom_terms_of_payment: shipment.terms_of_payment,
-				custom_notify_name: shipment.notify_name,
-				custom_notify_address: shipment.notify_address,
-				custom_notify_email: shipment.notify_email,
-			};
-			Object.keys(map).forEach((field) => {
-				if (map[field]) frm.set_value(field, map[field]);
+			});
+			for (const field of Object.keys(map)) {
+				if (!map[field]) delete map[field];
+			}
+			// one quiet set: export_parties.js skips its own fetches while this flag
+			// is up, so the copied address and contact are not replaced by the
+			// customer's defaults
+			frm.__filling_party = true;
+			Promise.resolve(frm.set_value(map)).finally(() => {
+				frm.__filling_party = false;
 			});
 			if (shipment.incoterm && !frm.doc.incoterm) frm.set_value("incoterm", shipment.incoterm);
 		});

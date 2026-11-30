@@ -1,5 +1,7 @@
 import frappe
 
+from erpnext_export_tracker.parties import field_pairs
+
 
 def on_submit(doc, method=None):
 	"""Link the export invoice back to its shipment and carry the shipping
@@ -42,12 +44,10 @@ def on_submit(doc, method=None):
 		("custom_gross_weight", "gross_weight"),
 		("custom_no_of_packages", "no_of_packages"),
 		("custom_terms_of_payment", "terms_of_payment"),
-		("custom_notify_name", "notify_name"),
-		("custom_notify_address", "notify_address"),
-		("custom_notify_email", "notify_email"),
+		*field_pairs("custom_", "", parties=("notify",)),
 	):
 		value = doc.get(source)
-		if value and not shipment.get(target):
+		if value and not shipment.get(target) and shipment.meta.has_field(target):
 			updates[target] = value
 
 	shipment.db_set(updates, update_modified=False)

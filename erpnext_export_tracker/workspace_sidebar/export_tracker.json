@@ -56,12 +56,12 @@
   {
    "child": 1,
    "collapsible": 1,
-   "filters": "[[\"Proforma Invoice\", \"is_export\", \"=\", \"1\"]]",
+   "filters": "[[\"Proforma\", \"is_export\", \"=\", \"1\"]]",
    "icon": "receipt-text",
    "indent": 0,
    "keep_closed": 0,
-   "label": "Proforma Invoice",
-   "link_to": "Proforma Invoice",
+   "label": "Proforma",
+   "link_to": "Proforma",
    "link_type": "DocType",
    "show_arrow": 0,
    "type": "Link"

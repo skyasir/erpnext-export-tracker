@@ -450,7 +450,7 @@ for pf in ("Bill of Exchange", "Dispatch Declaration", "Letter of Undertaking",
 		check("renders: %s" % pf, False, repr(e)[:140])
 
 # a proforma to print: the same items and taxes as an order, export flag on
-proforma = frappe.new_doc("Proforma Invoice")
+proforma = frappe.new_doc("Proforma")
 proforma.customer = CUSTOMER
 proforma.company = COMPANY
 proforma.transaction_date = today()
@@ -475,10 +475,10 @@ check("proforma totals like an order",
       "net %s tax %s grand %s" % (proforma.net_total, proforma.total_taxes_and_charges,
                                   proforma.grand_total))
 check("proforma uses its own item table",
-      proforma.items[0].doctype == "Proforma Invoice Item", proforma.items[0].doctype)
+      proforma.items[0].doctype == "Proforma Item", proforma.items[0].doctype)
 
 for pf, dt, name in (("Export Packing List", "Sales Invoice", si.name),
-                     ("Proforma Invoice", "Proforma Invoice", proforma.name)):
+                     ("Proforma", "Proforma", proforma.name)):
 	try:
 		out = frappe.get_print(dt, name, print_format=pf)
 		check("renders: %s" % pf, len(out) > 500, "%d chars" % len(out))

@@ -5,7 +5,7 @@
 
 frappe.provide("erpnext.selling");
 
-frappe.ui.form.on("Proforma Invoice", {
+frappe.ui.form.on("Proforma", {
 	setup(frm) {
 		frm.custom_make_buttons = { "Sales Order": "Sales Order" };
 	},
@@ -32,13 +32,6 @@ frappe.ui.form.on("Proforma Invoice", {
 		}
 	},
 
-	buyer_same_as_consignee(frm) {
-		if (frm.doc.buyer_same_as_consignee) {
-			frm.set_value("buyer_name", frm.doc.consignee_name);
-			frm.set_value("buyer_address", frm.doc.consignee_address);
-		}
-	},
-
 	destination_country(frm) {
 		if (!frm.doc.country_of_final_destination && frm.doc.destination_country) {
 			frm.set_value("country_of_final_destination",
@@ -49,8 +42,8 @@ frappe.ui.form.on("Proforma Invoice", {
 
 function make_sales_order(frm) {
 	frappe.model.open_mapped_doc({
-		method: "erpnext_export_tracker.export_tracker.doctype.proforma_invoice"
-			+ ".proforma_invoice.make_sales_order",
+		method: "erpnext_export_tracker.export_tracker.doctype.proforma"
+			+ ".proforma.make_sales_order",
 		frm: frm,
 		freeze_message: __("Raising the sales order..."),
 	});
@@ -74,13 +67,13 @@ function make_sales_order(frm) {
 	if (!Base) return;
 
 	erpnext.selling = erpnext.selling || {};
-	erpnext.selling.ProformaInvoiceController = class ProformaInvoiceController extends Base {
+	erpnext.selling.ProformaController = class ProformaController extends Base {
 		company() {
 			super.company && super.company();
 		}
 	};
 
 	if (typeof cur_frm !== "undefined" && cur_frm && typeof extend_cscript === "function") {
-		extend_cscript(cur_frm.cscript, new erpnext.selling.ProformaInvoiceController({ frm: cur_frm }));
+		extend_cscript(cur_frm.cscript, new erpnext.selling.ProformaController({ frm: cur_frm }));
 	}
 })();
