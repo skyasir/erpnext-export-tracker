@@ -86,7 +86,7 @@
    "options": "GST HSN Code"
   },
   {
-   "description": "Confirmed with production -- SOP G.a",
+   "description": "Confirmed with production",
    "fieldname": "technical_specs",
    "fieldtype": "Small Text",
    "label": "Technical Specification"

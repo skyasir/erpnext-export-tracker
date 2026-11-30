@@ -4,8 +4,7 @@ How to run one export consignment end to end, from first contact to EBRC, in
 ERPNext with the Export Tracker app.
 
 Every step lists **who** does it, **where** it happens, **what to fill in**, and
-**what the system will refuse to let you skip**. Section references in brackets
-(e.g. *SOP G.c.i.5*) point back to the *Export Quotations to Bank Closure* SOP.
+**what the system will refuse to let you skip**.
 
 > Values specific to the company (IEC code, GSTIN, PAN, bank account, SWIFT) are
 > **not written into this guide** — they live in **Export Tracker Settings** in
@@ -269,7 +268,7 @@ profile for a new destination and shipments to it pick the rules up on their own
 
 ---
 
-## Part 1 — Enquiry and requirement gathering *(SOP A, B)*
+## Part 1 — Enquiry and requirement gathering
 
 ### Step 1.1 — Record the lead
 **Who:** Sales User · **Where:** *CRM → Lead* (or *Customer* if they already exist)
@@ -290,7 +289,7 @@ pick the right document template automatically.
 
 ---
 
-## Part 2 — Quotation *(SOP C)*
+## Part 2 — Quotation
 
 ### Step 2.1 — Create the Quotation
 **Who:** Sales User · **Where:** *Selling → Quotation* (or *Create → Quotation* from the Opportunity)
@@ -316,8 +315,8 @@ quotation in the export follow-up report.
 
 Add items with quantity, UOM and rate. Rates come from the price list or from
 management; **verify against a second team member working the same area** before
-sending (*SOP C.9*). Use the standard discount fields for the discount structure.
-Attach the shed layout from the design team to the Quotation (*SOP C.2*).
+sending. Use the standard discount fields for the discount structure.
+Attach the shed layout from the design team to the Quotation.
 
 Make sure each item has an **HSN code** — it prints as the goods heading on the
 invoice and feeds the incentive report.
@@ -331,7 +330,7 @@ carries all the way to the invoice unchanged.
 ### Step 2.5 — Internal discussion and management approval
 
 Discuss material and technical details with the team, then get management's
-approval before sending (*SOP C.11–C.12*). **This step is currently outside the
+approval before sending. **This step is currently outside the
 system by design** — approval happens by email or WhatsApp and is not recorded on
 the Quotation. If you later want it enforced in ERPNext, it can be added as
 role-restricted approval fields.
@@ -343,7 +342,7 @@ Print or email the Quotation using your existing quotation print format, then se
 
 ---
 
-## Part 3 — Follow-up and revision *(SOP D, E)*
+## Part 3 — Follow-up and revision
 
 ### Step 3.1 — Follow up
 By email, WhatsApp or phone. After each contact, update **Next Follow-up Date**
@@ -354,7 +353,7 @@ days since last activity and whether the follow-up is overdue. Tick
 **Follow-up Overdue Only** for today's call list.
 
 ### Step 3.2 — Revise
-Revisions cover pricing, quantity and freight (*SOP E*).
+Revisions cover pricing, quantity and freight.
 
 **Cancel → Amend** the Quotation. ERPNext creates a new version (`…-1`, `…-2`)
 and the *Revision Of* column in the follow-up report shows the chain. Do not
@@ -363,7 +362,7 @@ was originally quoted.
 
 ---
 
-## Part 4 — Finalisation *(SOP F)*
+## Part 4 — Finalisation
 
 ### Step 4.1 — Proforma invoice
 **Who:** Sales User · **Where:** the Quotation → *Create → Sales Order*, then print
@@ -373,7 +372,7 @@ Create the Sales Order from the accepted Quotation, then print it with the
 consignee/buyer, terms and the full charge build-up.
 
 ### Step 4.2 — Order confirmation details
-On the Sales Order, confirm and complete (*SOP F.2*):
+On the Sales Order, confirm and complete:
 
 | Field | Where it comes from |
 |---|---|
@@ -397,17 +396,21 @@ Attach the customer's purchase order to the Sales Order.
 5. writes the shipment name back into **Export Shipment** on the Sales Order
 
 The Sales Order form now shows an indicator with the shipment's live status, and
-*Create → Export Shipment* / *Create → Export Indent* buttons.
+a *Create → Export Indent* button. There is no *Create → Export Shipment*: the
+shipment is created when the order is submitted, so a button only made
+duplicates.
 
 > A Sales Order **without** `Is Export` creates nothing. Domestic orders are
 > untouched.
 
-> If you part-ship an order, use *Create → Export Shipment* again for the second
-> consignment. Each shipment carries its own shipping bill, BL, XAR and EBRC.
+> If you part-ship an order, open a new Export Shipment from the Export Shipment
+> list and pick the Sales Order — the order's customer, currency and Incoterm
+> fill themselves in. Each shipment carries its own shipping bill, BL, XAR and
+> EBRC.
 
 ---
 
-## Part 5 — Indent *(SOP G.a)*
+## Part 5 — Indent
 
 Replaces the Excel indent.
 
@@ -443,7 +446,7 @@ Status → **Indent Approved**.
 
 ---
 
-## Part 5b — Production readiness *(SOP section 12)*
+## Part 5b — Production readiness
 
 **Who:** Production · **Where:** Export Shipment → *Production* tab
 
@@ -464,7 +467,7 @@ up in the daily *"Weekly production update overdue"* mail.
 
 ---
 
-## Part 6 — Freight and CHA comparison *(SOP G.c.i.1–2)*
+## Part 6 — Freight and CHA comparison
 
 ### Step 6.1 — Collect quotes
 Send the shipment details to your clearing agents and collect freight quotes.
@@ -480,15 +483,17 @@ pencil) and in the Compare dialog below.
 |---|---|
 | **Forwarder / CHA** | the supplier |
 | **Landed Total** | every charge line added up, computed for you |
-| **Transit Days** | *SOP G.c.i.2.b* |
-| **Free Days** | free days for unloading at destination, *SOP G.c.i.2.c* |
+| **Transit Days** | transit time quoted |
+| **Free Days** | free days for unloading at destination |
 | **Selected** | tick the winner |
 
 | In the row editor | |
 |---|---|
-| Quote Date, Currency, Container Type | what they quoted, and for what |
+| Quote Date, Currency | what they quoted |
+| Containers | **Container Type** — 20', 40', 40' HC, 32' (Nepal and Bhutan by road) or LCL — with the **No of Containers**, or for LCL the **Volume (CBM)** and **Weight (KGS)**. A mixed load is quoted as one row per size |
 | Charges | Ocean / Air Freight, Local Charges, THC, Documentation, Haulage, Other Charges — the SOP's charge lines, totalled into Landed Total as you type |
-| Schedule & Terms | Vessel, ETD, ETA, Transit Days, Free Days |
+| Schedule & Terms | Vessel, Vessel Line, ETD, ETA, Transit Days, Free Days, and **ATD** / **ATA** — the actual departure and arrival, entered on the day they happen |
+| Route & Additional Charges | Route, Transshipment Port, **Destination Charges** and **Special Country Charges** — both added into the Landed Total |
 | Decision | Selected, Remarks |
 
 The whole quote history stays on the shipment for the next negotiation.
@@ -496,14 +501,18 @@ The whole quote history stays on the shipment for the next negotiation.
 ### Step 6.3 — Select the winner
 
 **Freight → Compare Freight Quotes** puts the quotes side by side the way the SOP
-draws them — freight, local + THC, documentation + haulage + other, landed total,
-transit, free days, ETD — and tags the **cheapest** and the **fastest**. One click
+draws them — freight, local + THC, documentation + haulage + other, destination +
+special charges, containers, landed total, transit, free days, ETD — and tags the **cheapest** and the **fastest**. One click
 on *Select* picks that forwarder and closes the dialog.
 
 Or tick **Selected** on a row directly. Either way the parent fields **Selected
 CHA**, **Selected Freight**, **Transit Days** and **Free Days** mirror it
 automatically, the vessel and ETA copy across if the shipment does not have them
-yet, and ticking a second row clears the first.
+yet, and ticking a second row clears the first. The selected row's **ATD**,
+**ATA**, route, transshipment port and destination / special charges are kept in
+step with the shipment — enter them on either and the other follows — and its
+container type becomes the shipment's first *Containers Required* row when that
+table is still empty.
 
 > **Gates:**
 > - Two rows selected → *"Only one CHA quote can be marked as Selected. Rows 1, 2 are all selected."*
@@ -514,7 +523,7 @@ yet, and ticking a second row clears the first.
 
 ---
 
-## Part 7 — Dispatch planning and container booking *(SOP G.c.i.3–4)*
+## Part 7 — Dispatch planning and container booking
 
 ### Step 7.1 — Plan the dispatch with the plant
 **Who:** Sales User · **Where:** Export Shipment → *Container & Dispatch*
@@ -522,7 +531,7 @@ yet, and ticking a second row clears the first.
 Agree the dispatch date with the people responsible for dispatch, then set
 **Dispatch Planned On**.
 
-### Step 7.2 — Verify the route before you book *(SOP section 14)*
+### Step 7.2 — Verify the route before you book
 **Where:** Export Shipment → *Freight & Booking* → **Route & Additional Charges**
 
 Before the booking goes out, check the route end to end and record it:
@@ -535,7 +544,7 @@ That tick is a *recommendation*, not a blocker: it shows in the next-step panel
 and follows the shipment forward until it is done, but it will not stop you
 booking a vessel at four in the afternoon.
 
-### Step 7.3 — Book the container with the CHA *(SOP section 15)*
+### Step 7.3 — Book the container with the CHA
 **Where:** Export Shipment → *Freight & Booking* → **Container Booking**
 
 Record **Booking No**, **Booking Date** and **Voyage No** — the vessel name is
@@ -551,41 +560,50 @@ cargo makes this sailing:
 
 Within three days of any of them the shipment shows a **red or amber indicator**
 at the top of the form, and the daily reminder mails the desk. Confirm size, type
-and availability, then fill **Container Type** and **No of Containers** on the
-*Container & Dispatch* section.
+and availability, then check the **Container Type & Count** table above
+*Container & Dispatch* — one row per size (20', 40', 40' HC, 32', or LCL with its
+volume and weight). The selected quote's size arrives there by itself.
 
 ### Step 7.4 — Advance
 *Actions → Plan Dispatch*. Status → **Dispatch Planned**.
 
 > **Gates:**
 > - *"Set Dispatch Planned On before moving past dispatch planning."*
-> - For a destination whose profile requires it, **Form M No** and **BA No** —
->   see Part 8.0.
+> - For a destination whose profile requires it, **Form M No** — see Part 8.0.
+>   The Form M copy is recommended, not blocking.
 
 ---
 
-## Part 8 — Pre-shipment documents *(SOP G.c.i.5)*
+## Part 8 — Pre-shipment documents
 
-### Step 8.0 — Destination compliance *(SOP sections 9 and 16)*
+### Step 8.0 — Destination compliance
 **Who:** Export Executive · **Where:** Export Shipment → *Compliance* tab
 
 The **Destination Requirements** section shows which of the three switches the
 country profile turned on for this shipment. Each one reveals its own block only
 when it applies.
 
-**Form M / BA** — Nigeria. The buyer opens Form M with their bank and gets a BA
-number; nothing ships before both are in hand. Record **Form M No**, **Form M
-Date**, **Form M Status**, **BA No**, **BA Date**, the approval date and a copy of
-each. *Form M No* and *BA No* are **blocking** at Dispatch Planned.
+**Form M** — Nigeria. The buyer opens Form M with their bank; nothing ships before
+it is in hand. Record **Form M No**, **Form M Date**, **Form M Status**, the
+approval date and the **Form M copy**. The BA number is printed on the Form M, so
+it is not entered separately. *Form M No* is **blocking** at Dispatch Planned.
 
 **Pre-Shipment Inspection** — SONCAP for Nigeria, SGS for Uganda, whatever a new
-profile names. Work it through
+profile names. Start it alongside production. First set **Inspection Scope**:
+
+- **Our Scope** — we arrange and pay for it. Record the client's
+  **Product Certificate Draft Confirmed** date, then the agent, location, request
+  and inspection dates, and after the inspection the client's **COC Draft
+  Confirmed** date. The agency's invoice goes in the same block — **Inspection
+  Invoice No**, amount and **Accounts Payment Status** — so Accounts can be handed
+  it without a separate mail.
+- **Client Scope** — the client arranges it, so those fields hide.
+
+Either way, work the status through
 `Not Started → Agent Assigned → Requested → Scheduled → Completed → Draft Report
-→ Client Approved → Final Report`, recording the agency, agent, location, request
-and inspection dates, the report number and the report itself. The agency's
-invoice goes in the same block — **Inspection Invoice No**, amount and
-**Accounts Payment Status** — so Accounts can be handed it without a separate
-mail.
+→ Final Report` and record the agency, inspection date, report number and the
+report itself. Under *Our Scope* the two client draft confirmations show as
+recommendations on the panel.
 
 > **Gate (Customs Docs Prepared):** the inspection has to be closed out — status
 > *Final Report*, or a report number recorded. If this destination no longer
@@ -603,7 +621,10 @@ in *Route & Additional Charges*.
   set it before loading the checklist.
 
 ### Step 8.2 — Load the checklist
-Click **Documents → Load Document Checklist**.
+Choose the **Document Template** — the lists fill with that template's documents
+straight away while they are still empty; on a list already started you are asked
+before it is replaced. Or click **Documents → Load Document Checklist** to let
+the system pick the template.
 
 The system picks the most specific matching template and fills both the
 pre-shipment and post-shipment tables. A message tells you which template was
@@ -670,10 +691,13 @@ variant:
 Air courier shipments have no containers, so leave the Containers table empty —
 the packing list prints the lines straight through and the VGM does not apply.
 
-**Signatory** comes from the shipment's *Signatory & Customs Broker* section, and
+**Document Signatory** comes from the shipment's *Document Signatory* section, and
 falls back to Export Tracker Settings when blank — your sea documents are signed
-by one person and your air ones by another. **Customs Broker / Courier** on the
-same section drives the FEMA declaration and the authorisation letter.
+by one person and your air ones by another. The signatory's designation and
+mobile always come from Settings. **Customs Broker / Customs** is a table: add a
+row for each agency clearing the shipment, because the CHA and the forwarder are
+sometimes different. The first row drives the FEMA declaration and the
+authorisation letter.
 
 ### Step 8.4 — Insurance, if applicable
 **Where:** Export Shipment → *Insurance*
@@ -693,29 +717,31 @@ same section drives the FEMA declaration and the authorisation letter.
 
 ---
 
-## Part 9 — Loading, sealing and e-sealing *(SOP G.c.i.6–7)*
+## Part 9 — Loading, sealing and e-sealing
 
 ### Step 9.1 — Load and seal at the plant
 **Who:** Sales User · **Where:** Export Shipment → *Container & Dispatch*
 
 | Field | From |
 |---|---|
-| Container Loaded On | the loading date |
-| Container No(s) | the container numbers, one per line |
-| Customs Seal No | customs seal applied at the plant |
-| Shipping Line Seal No | shipping line's seal |
-| Total Net Weight (KGS) | weighbridge / packing figures |
-| Total Gross Weight (KGS) | |
-| Total No of Packages | |
-| VGM Submitted | tick once VGM is filed |
-| Form 13 Received from CHA | tick on receipt |
+| Container Loaded On | the loading date — it also fills **Documents Sent to CHA On** if that is blank |
+
+Container numbers, the shipping line seal, weights and packages go in the
+**Containers** table on the *Documents* tab, one row per container, just above
+the pre-shipment checklist. The shipment's totals and container numbers are
+worked out from it. Only when the table is empty (an air or courier shipment)
+do **Container No(s)**, **Shipping Line Seal No**, the weights and the package
+count show on *Container & Dispatch* to be typed in.
+
+The customs seal goes under **E-Seal / RFID** (step 9.3). VGM and Form 13 are
+rows in the pre-shipment document list.
 
 ### Step 9.2 — Advance
 *Actions → Confirm Loading*. Status → **Container Loaded**.
 
 > **Gate:** *"Container loading is incomplete. Missing: Container Loaded On,
-> Container No(s), Customs Seal No, Shipping Line Seal No"* — it names only what
-> is actually missing.
+> Container No(s), Shipping Line Seal No"* — it names only what is actually
+> missing.
 
 ### Step 9.3 — E-seal the container
 Follow the online e-sealing procedure, then record **E-Seal No** and
@@ -785,16 +811,19 @@ Enter the shipping bill details (Part 11), then *Actions → Mark Shipped*.
 
 ## Part 11 — CHA checklist, shipping bill, e-seal, e-way bill
 
-### Step 11.1 — The CHA checklist *(SOP section 24)*
+### Step 11.1 — The CHA checklist
 **Who:** CHA Coordinator · **Where:** Export Shipment → *Documents* → **CHA & Checklist**
 
 The CHA gets the final documents and sends back a checklist to verify before they
-file. Record **Documents Sent to CHA On**, attach the **CHA Checklist**, and walk
-the status through
-`Not Sent → Awaiting Checklist → Under Review → Corrections Sent → Approved`,
-reviewing invoice, HSN, value, quantity, container and seal numbers, buyer,
-consignee, port, country and weight against it. Setting it to *Approved* stamps
-who approved it and when.
+file. **Documents Sent to CHA On** defaults to the loading date. Attach the
+**Checklist Attachment**, review invoice, HSN, value, quantity, container and seal
+numbers, buyer, consignee, port, country and weight against it, and enter
+**Checklist Approved On** when it is right. That date marks the checklist approved
+and records who approved it.
+
+Nothing reaches the CHA before the agencies are named: typing a sent-on date, or
+attaching or approving the checklist, needs the **Selected CHA** and at least one
+**Customs Broker / Customs** row.
 
 An unapproved checklist shows as a **recommendation** on the way to Shipped — it
 will not block the save, but it stays on the panel until it is done.
@@ -810,11 +839,13 @@ will not block the save, but it stays on the panel until it is done.
 | FOB Value | as declared |
 | Port Code | needed again at bank submission |
 | Let Export Order Date | when LEO is granted |
-| Examination Report | the customs examination report, if any |
 | Shipping Bill Copy | the filed document |
-| ETD / ETA, Vessel / Flight No | on the Overview tab |
+| ETD / ETA / ATD / ATA, Vessel / Flight No | on the Overview tab |
 
-### Step 11.3 — E-sealing after the shipping bill *(SOP section 26)*
+The customs **Examination Report** is attached on its row in the pre-shipment
+document list.
+
+### Step 11.3 — E-sealing after the shipping bill
 **Where:** Export Shipment → *Documents* → **E-Seal / RFID**
 
 Only for FCL — the block hides itself for LCL, where the line's own seal applies.
@@ -822,7 +853,7 @@ Record the **E-Seal No**, date, provider/site, the container it went on, and the
 portal confirmation. Missing on an FCL shipment it shows as a recommendation, not
 a wall.
 
-### Step 11.4 — E-way bill *(SOP section 27)*
+### Step 11.4 — E-way bill
 **Who:** Dispatch · **Where:** Export Shipment → *Documents* → **E-Way Bill**
 
 **E-Way Bill No**, date, **Valid Upto**, **Vehicle No**, **Transporter**, **LR
@@ -838,7 +869,7 @@ shipment cannot close without.
 
 ---
 
-## Part 12 — Post-shipment documents *(SOP G.c.ii)*
+## Part 12 — Post-shipment documents
 
 Which set applies depends on **Post-Shipment Document Route**.
 
@@ -851,15 +882,20 @@ Which set applies depends on **Post-Shipment Document Route**.
 |---|---|
 | MACCIA / Federation | online application to the chamber of commerce |
 | ISFTA (India Sri-Lanka FTA) | through your consultant |
-| CCVO (Nigeria) | combined certificate of value and origin, for Nigeria |
 | Not Applicable | no COO needed |
+
+Nigeria's **CCVO** is not a COO type. It is a row in the post-shipment document
+list: attach it there with its number and date.
 
 **Bill of Lading** — set **Bill of Lading Type**:
 
 | Type | Then |
 |---|---|
-| Seaway Bill of Lading (Telex BL) | email it — fill BL No and BL Date |
-| Original BL | courier the hard copy — also fill **Courier No** and **Couriered On**. The importer cannot clear the goods without it |
+| Original BL | courier the hard copy (record the courier under *Original Documents*). The importer cannot clear the goods without it |
+| Seaway BL | email it |
+| Telex BL | the line releases the cargo on a telex release — email the copy |
+
+Fill **BL No**, **BL Date** and **Client Approved Draft BL On**.
 
 **Insurance** — as recorded in step 8.4.
 
@@ -899,7 +935,7 @@ The bank set above plus the LC copy — see Part 13.
 
 ---
 
-## Part 13 — Letter of Credit *(SOP G.c.ii.3.g)*
+## Part 13 — Letter of Credit
 
 The **Letter of Credit** section appears only when the route is
 *Through Letter of Credit*. Work it in order:
@@ -931,7 +967,7 @@ The daily reminder warns 15 days before either LC deadline.
 Tick **Signed by Management**. The system stamps **Signed By** and **Signed On**.
 The SOP is explicit that bank documents cannot go without it.
 
-### Step 14.2 — Build the document pack *(SOP section 33)*
+### Step 14.2 — Build the document pack
 
 **Documents → Download Document Pack** zips every file attached to the shipment
 into one archive, foldered:
@@ -954,10 +990,15 @@ Fill **Courier / Reference No** and **Submitted To (Bank / Client)**.
 **Documents Submitted On** stamps itself with today's date when you take the
 action, and stays editable if the real date differs.
 
-**Sent to Client** records the email — date, recipient, and the client's
-acknowledgement when it comes back.
+**Sent to Client** records the email — date and recipient — and the **Client
+Confirmation on Document Set** (Yes / No), with the date it came back.
 
-**Original Documents** *(SOP section 35)* — if the client wants originals, tick
+**Submission to Bank** only appears when the documents go through a bank (the
+*Through Bank* or *Through Letter of Credit* route — a bill for collection or an
+LC document set). On the direct route the documents go to the client, and their
+submission for realisation is recorded in **Bank Closure**.
+
+**Original Documents** — if the client wants originals, tick
 **Original Documents Required** and the block opens: confirm the courier address
 first (that tick is a recommendation on the way to Docs Submitted), then record
 courier company, tracking number, dispatch date, delivery status and the list of
@@ -970,7 +1011,7 @@ what went.
 
 ---
 
-## Part 15 — Payment follow-up *(SOP G.h)*
+## Part 15 — Payment follow-up
 
 ### Step 15.1 — Chase the balance
 By email, phone and WhatsApp, as before. What is different is that you no longer
@@ -992,16 +1033,16 @@ Cancelling a Payment Entry recalculates the same way, so the status never lies.
 **Report:** *Export Outstanding Payment Statement* — invoice, date, terms,
 invoice amount, received, outstanding, age in days, status and route, with
 outstanding totalled per currency at the top and anything over 90 days in red.
-This is *SOP G.h.2*, generated rather than typed.
+The statement is generated rather than typed.
 
 ---
 
-## Part 16 — Bank closure: XAR → bank → EBRC *(SOP I)*
+## Part 16 — Bank closure: XAR → bank → EBRC
 
 **This whole part is blocked until the final payment is in.** That is the SOP's
 own precondition, enforced by the system.
 
-### Step 16.0 — The closure checklist *(SOP section 37)*
+### Step 16.0 — The closure checklist
 **Where:** Export Shipment → *Payment & Closure* → **Closure Checklist**
 
 A shipment is not closed because it sailed. The checklist above the bank-closure
@@ -1085,7 +1126,7 @@ plus **Realisation Due By** (shipping bill date + the configured months) and
 
 ---
 
-## Part 17 — Export incentive *(SOP J)*
+## Part 17 — Export incentive
 
 **Who:** Export Dept · **Where:** Export Shipment → *Export Incentive*
 
@@ -1140,10 +1181,10 @@ Shipment, Export Indent, the status board and the pending-documents report.
 |---|---|
 | Export Shipment Status | the board — every shipment, stage, ETD, shipping bill, BL, outstanding, XAR, EBRC. Hides closed shipments by default |
 | Pending Export Documents | one row per missing document, with responsibility and days to ETD (red when past) |
-| Export Outstanding Payment Statement | management payment reporting *(SOP G.h.2)* |
+| Export Outstanding Payment Statement | management payment reporting |
 | Export Bank Closure Ageing | XAR/bank/EBRC stage and the realisation clock |
-| Export Incentive Master Details | the consultant handoff *(SOP J)* |
-| Export Quotation Follow-up | today's follow-up calls *(SOP D)* |
+| Export Incentive Master Details | the consultant handoff |
+| Export Quotation Follow-up | today's follow-up calls |
 
 ### Daily reminders
 
@@ -1151,8 +1192,8 @@ One job runs each day and emails two audiences:
 
 **Sales role** — export quotations awaiting follow-up; pre-shipment documents not
 ready with ETD inside the alert window; **vessel, SI, VGM and documentation
-cut-offs within three days**; **Form M / BA still missing** and **inspections not
-closed out**; **draft BLs the client has not approved after two days**; **weekly
+cut-offs within three days**; **Form M still missing** and **inspections not
+closed out**; **draft BLs the client has not approved two days after sailing**; **weekly
 production updates more than a week old**; LCs approaching expiry or last shipment
 date.
 
@@ -1203,12 +1244,12 @@ press the button, and the save repeats them if you do:
 |---|---|
 | Indent Approved | the linked indent is approved by management |
 | Freight Finalised | exactly one selected CHA / forwarder quote |
-| Dispatch Planned | Dispatch Planned On; **Form M No** and **BA No** where the destination profile requires them |
+| Dispatch Planned | Dispatch Planned On; **Form M No** where the destination profile requires it |
 | Customs Docs Prepared | **Shipment Type (FCL / LCL)**; every required pre-shipment document prepared, listed by name; the **inspection closed out** where the destination requires one |
-| Container Loaded | Container Loaded On, Container No(s), Customs Seal No, Shipping Line Seal No |
+| Container Loaded | Container Loaded On, Container No(s), Shipping Line Seal No |
 | Shipped | Shipping Bill No, Shipping Bill Date, ETD; under an LC, LC received from the customer |
 | Post-Shipment Docs Prepared | every required post-shipment document; BL / AWB No; COO No when a type is set; Insurance Policy No when insured |
-| Docs Submitted | Signed by Management |
+| Docs Submitted | Signed by Management — only on the *Through Bank* and *Through Letter of Credit* routes |
 | Payment Received | invoice fully paid — *"Full payment received"*, with the outstanding shown as a hint |
 | XAR Generated | XAR No, XAR Date |
 | Bank Submission Done | Shipping Bill No, Port Code |
@@ -1234,8 +1275,10 @@ mail.
 | Stage | What it asks for |
 |---|---|
 | Freight Finalised | Route, transshipment and additional charges verified |
+| Dispatch Planned | Form M copy attached, where Form M applies |
+| Customs Docs Prepared | product certificate and COC drafts confirmed by the client, for an inspection in *Our Scope* |
 | Shipped | CHA checklist approved · E-Seal / RFID No (FCL only) · E-Way Bill No |
-| Post-Shipment Docs Prepared | Client approved the draft BL |
+| Post-Shipment Docs Prepared | ATD entered · Client approved the draft BL |
 | Docs Submitted | Courier address confirmed, when originals are required |
 | EBRC Generated | the currency-specific closure checklist — Invoice + Shipping Bill + BL, or Shipping Bill + Invoice + LR for INR |
 
@@ -1298,8 +1341,8 @@ shipment, or create a template for that destination, or set
 **Document Template** manually.
 
 **No Export Shipment was created when I submitted the order**
-`Is Export` was not ticked. Tick it, then use *Create → Export Shipment* on the
-submitted order.
+`Is Export` was not ticked. Open a new Export Shipment from the Export Shipment
+list and pick the order.
 
 **Reminders are not arriving**
 Check that an outgoing Email Account exists on the site, that

@@ -113,7 +113,7 @@ so2.submit()
 check("no shipment for domestic order",
       frappe.db.count("Export Shipment", {"sales_order": so2.name}) == 0)
 
-print("\n=== 3. CHA freight comparison gate (SOP G.c.i.1-2) ===")
+print("\n=== 3. CHA freight comparison gate ===")
 ship.status = "Freight Finalised"
 expect_throw("blocked: freight finalised with no selected CHA", ship.save)
 
@@ -166,12 +166,12 @@ check("SGS certificate pulled in for Uganda", "SGS Certificate" in pre, pre)
 check("pre + post rows loaded", len(pre) == 11 and len(post) == 5,
       "%d pre / %d post" % (len(pre), len(post)))
 
-print("\n=== 5. destination compliance (SOP sections 2C and 16) ===")
+print("\n=== 5. destination compliance ===")
 check("Uganda profile switched inspection on", ship.inspection_required == 1)
 check("inspection agency came from the profile", ship.inspection_agency == "SGS",
       ship.inspection_agency)
 
-print("\n=== 5b. document-completion gate (SOP G.c.i.5) ===")
+print("\n=== 5b. document-completion gate ===")
 ship.dispatch_plan_date = today()
 ship.status = "Dispatch Planned"
 ship.save()
@@ -209,8 +209,7 @@ ship.reload()
 ship.loading_date = today()
 ship.container_no = "MSBU7434841"
 ship.no_of_containers = 3
-ship.container_type = "40 HC"
-ship.customs_seal_no = "CUS-99881"
+ship.append("container_counts", {"container_type": "40' HC Container", "quantity": 3})
 ship.shipping_line_seal_no = "SL-77120"
 ship.net_weight = 7060
 ship.gross_weight = 7080
@@ -244,7 +243,7 @@ for row in ship.post_shipment_documents:
 	row.prepared = 1
 ship.bl_no = "MEDUJ1234567"
 ship.bl_date = today()
-ship.bl_type = "Seaway Bill of Lading (Telex BL)"
+ship.bl_type = "Seaway BL"
 ship.coo_type = "MACCIA / Federation"
 ship.status = "Post-Shipment Docs Prepared"
 expect_throw("blocked: COO type set but no COO number", ship.save)
@@ -263,8 +262,15 @@ ship.status = "Post-Shipment Docs Prepared"
 ship.save()
 check("post-shipment passes when complete", ship.status == "Post-Shipment Docs Prepared")
 
+# the signed bank set is only owed when the documents go through a bank
+ship.payment_route = "Through Bank"
 ship.status = "Docs Submitted"
-expect_throw("blocked: docs submitted without management signature", ship.save)
+expect_throw("blocked: bank-route docs submitted without management signature", ship.save)
+
+ship.reload()
+ship.status = "Docs Submitted"
+ship.save()
+check("direct-route docs submitted without a bank signature", ship.status == "Docs Submitted")
 
 ship.reload()
 ship.management_signed = 1
@@ -275,7 +281,7 @@ check("management signature stamped",
       ship.management_signed_by == "Administrator" and ship.management_signed_on,
       "%s on %s" % (ship.management_signed_by, ship.management_signed_on))
 
-print("\n=== 8. bank closure blocked until fully paid (SOP I) ===")
+print("\n=== 8. bank closure blocked until fully paid ===")
 ship.status = "Payment Received"
 expect_throw("blocked: closure before final payment", ship.save)
 
@@ -415,7 +421,7 @@ ship.status = "EBRC Generated"
 ship.save()
 check("shipment closed with EBRC", ship.status == "EBRC Generated")
 
-print("\n=== 12. Export Indent (SOP G.a) ===")
+print("\n=== 12. Export Indent ===")
 from erpnext_export_tracker.export_tracker.doctype.export_indent.export_indent import (
 	make_export_indent,
 )

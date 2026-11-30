@@ -10,6 +10,12 @@
   "column_break_details",
   "currency",
   "container_type",
+  "containers_section",
+  "container_size",
+  "no_of_containers",
+  "column_break_lcl",
+  "lcl_cbm",
+  "lcl_weight",
   "charges_section",
   "freight_amount",
   "local_charges",
@@ -23,11 +29,19 @@
   "vessel",
   "vessel_line",
   "vessel_date",
+  "atd",
+  "ata",
   "column_break_schedule",
   "etd",
   "eta",
   "transit_days",
   "free_days",
+  "route_section",
+  "route",
+  "transshipment_port",
+  "column_break_route",
+  "destination_charges",
+  "special_country_charges",
   "decision_section",
   "is_selected",
   "column_break_decision",
@@ -62,7 +76,41 @@
   {
    "fieldname": "container_type",
    "fieldtype": "Data",
-   "label": "Container Type"
+   "hidden": 1,
+   "label": "Container Type (old)"
+  },
+  {
+   "fieldname": "containers_section",
+   "fieldtype": "Section Break",
+   "label": "Containers"
+  },
+  {
+   "fieldname": "container_size",
+   "fieldtype": "Select",
+   "label": "Container Type",
+   "options": "\n20' Container\n40' Container\n40' HC Container\n32' Container\nLCL"
+  },
+  {
+   "depends_on": "eval:doc.container_size && doc.container_size != 'LCL'",
+   "fieldname": "no_of_containers",
+   "fieldtype": "Int",
+   "label": "No of Containers"
+  },
+  {
+   "fieldname": "column_break_lcl",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.container_size == 'LCL'",
+   "fieldname": "lcl_cbm",
+   "fieldtype": "Float",
+   "label": "LCL Volume (CBM)"
+  },
+  {
+   "depends_on": "eval:doc.container_size == 'LCL'",
+   "fieldname": "lcl_weight",
+   "fieldtype": "Float",
+   "label": "LCL Weight (KGS)"
   },
   {
    "fieldname": "charges_section",
@@ -112,7 +160,7 @@
   {
    "bold": 1,
    "columns": 2,
-   "description": "Every charge line added up",
+   "description": "Every charge line added up, destination and special charges included",
    "fieldname": "total_amount",
    "fieldtype": "Currency",
    "in_list_view": 1,
@@ -139,7 +187,18 @@
   {
    "fieldname": "vessel_date",
    "fieldtype": "Date",
+   "hidden": 1,
    "label": "Vessel Date"
+  },
+  {
+   "fieldname": "atd",
+   "fieldtype": "Date",
+   "label": "ATD (Actual Departure)"
+  },
+  {
+   "fieldname": "ata",
+   "fieldtype": "Date",
+   "label": "ATA (Actual Arrival)"
   },
   {
    "fieldname": "column_break_schedule",
@@ -171,6 +230,37 @@
    "label": "Free Days"
   },
   {
+   "fieldname": "route_section",
+   "fieldtype": "Section Break",
+   "label": "Route & Additional Charges"
+  },
+  {
+   "fieldname": "route",
+   "fieldtype": "Data",
+   "label": "Route"
+  },
+  {
+   "fieldname": "transshipment_port",
+   "fieldtype": "Data",
+   "label": "Transshipment Port"
+  },
+  {
+   "fieldname": "column_break_route",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "destination_charges",
+   "fieldtype": "Currency",
+   "label": "Destination Charges",
+   "options": "currency"
+  },
+  {
+   "fieldname": "special_country_charges",
+   "fieldtype": "Currency",
+   "label": "Special Country Charges",
+   "options": "currency"
+  },
+  {
    "fieldname": "decision_section",
    "fieldtype": "Section Break",
    "label": "Decision"
@@ -197,7 +287,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-09-06 16:30:00.000000",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export CHA Quote",

@@ -40,7 +40,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Size",
-   "options": "\n20 FEET\n40 FEET\n40 HC\nOther"
+   "options": "\n20 FEET\n32 FEET\n40 FEET\n40 HC\nOther"
   },
   {
    "columns": 2,
@@ -140,7 +140,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-09-06 16:00:00.000000",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Container",

@@ -58,6 +58,8 @@
   "terms_of_payment",
   "etd",
   "eta",
+  "atd",
+  "ata",
   "remarks_section",
   "remarks",
   "tab_compliance",
@@ -79,6 +81,8 @@
   "ba_attachment",
   "form_m_approved_on",
   "inspection_section",
+  "inspection_scope",
+  "product_certificate_confirmed_on",
   "inspection_agency",
   "inspection_agent",
   "inspection_location",
@@ -89,6 +93,7 @@
   "inspection_report_no",
   "inspection_report",
   "inspection_client_approved",
+  "coc_draft_confirmed_on",
   "column_break_inspection_2",
   "inspection_invoice_no",
   "inspection_invoice_amount",
@@ -167,6 +172,8 @@
   "si_cutoff",
   "vgm_cutoff",
   "doc_cutoff",
+  "container_counts_section",
+  "container_counts",
   "container_section",
   "container_type",
   "no_of_containers",
@@ -182,11 +189,11 @@
   "no_of_packages",
   "vgm_submitted",
   "form_13_received",
-  "containers_section",
-  "containers",
   "packing_section",
   "packing_items",
   "tab_documents",
+  "containers_section",
+  "containers",
   "pre_shipment_section",
   "document_template",
   "pre_shipment_documents",
@@ -230,6 +237,8 @@
   "customs_broker_name",
   "customs_broker_designation",
   "customs_broker_id_card",
+  "customs_brokers_section",
+  "customs_brokers",
   "tab_post_shipment",
   "post_shipment_section",
   "post_shipment_documents",
@@ -265,6 +274,7 @@
   "docs_emailed_to",
   "column_break_client_submission",
   "client_acknowledged",
+  "client_confirmation",
   "client_ack_date",
   "originals_section",
   "originals_required",
@@ -402,7 +412,7 @@
   },
   {
    "default": "Direct through Client",
-   "description": "Determines which post-shipment document set applies -- SOP G.c.ii",
+   "description": "Determines which post-shipment document set applies",
    "fieldname": "payment_route",
    "fieldtype": "Select",
    "in_standard_filter": 1,
@@ -434,16 +444,16 @@
   },
   {
    "fieldname": "consignee_contact_person",
-   "label": "Contact Person",
    "fieldtype": "Data",
+   "label": "Contact Person",
    "length": 100
   },
   {
    "fieldname": "consignee_phone",
-   "label": "Phone",
    "fieldtype": "Data",
-   "options": "Phone",
-   "length": 40
+   "label": "Phone",
+   "length": 40,
+   "options": "Phone"
   },
   {
    "fieldname": "consignee_email",
@@ -474,19 +484,19 @@
    "label": "Address (as printed)"
   },
   {
-   "fieldname": "buyer_contact_person",
-   "label": "Contact Person",
-   "fieldtype": "Data",
    "depends_on": "eval:!doc.buyer_same_as_consignee",
+   "fieldname": "buyer_contact_person",
+   "fieldtype": "Data",
+   "label": "Contact Person",
    "length": 100
   },
   {
-   "fieldname": "buyer_phone",
-   "label": "Phone",
-   "fieldtype": "Data",
-   "options": "Phone",
    "depends_on": "eval:!doc.buyer_same_as_consignee",
-   "length": 40
+   "fieldname": "buyer_phone",
+   "fieldtype": "Data",
+   "label": "Phone",
+   "length": 40,
+   "options": "Phone"
   },
   {
    "depends_on": "eval:!doc.buyer_same_as_consignee",
@@ -511,16 +521,16 @@
   },
   {
    "fieldname": "notify_contact_person",
-   "label": "Contact Person",
    "fieldtype": "Data",
+   "label": "Contact Person",
    "length": 100
   },
   {
    "fieldname": "notify_phone",
-   "label": "Phone",
    "fieldtype": "Data",
-   "options": "Phone",
-   "length": 40
+   "label": "Phone",
+   "length": 40,
+   "options": "Phone"
   },
   {
    "fieldname": "notify_email",
@@ -619,6 +629,18 @@
    "label": "ETA"
   },
   {
+   "description": "Enter on the day the vessel actually sails",
+   "fieldname": "atd",
+   "fieldtype": "Date",
+   "label": "ATD (Actual Departure)"
+  },
+  {
+   "description": "Enter on the day the vessel actually arrives",
+   "fieldname": "ata",
+   "fieldtype": "Date",
+   "label": "ATA (Actual Arrival)"
+  },
+  {
    "fieldname": "remarks_section",
    "fieldtype": "Section Break",
    "label": "Remarks"
@@ -676,7 +698,7 @@
    "depends_on": "form_m_required",
    "fieldname": "form_m_section",
    "fieldtype": "Section Break",
-   "label": "Form M / BA"
+   "label": "Form M"
   },
   {
    "fieldname": "form_m_no",
@@ -707,16 +729,19 @@
   {
    "fieldname": "ba_no",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "BA No"
   },
   {
    "fieldname": "ba_date",
    "fieldtype": "Date",
+   "hidden": 1,
    "label": "BA Date"
   },
   {
    "fieldname": "ba_attachment",
    "fieldtype": "Attach",
+   "hidden": 1,
    "label": "BA Copy"
   },
   {
@@ -731,21 +756,37 @@
    "label": "Pre-Shipment Inspection"
   },
   {
+   "description": "Our Scope: we arrange and pay for the inspection and get the client's draft confirmations. Client Scope: the client arranges it.",
+   "fieldname": "inspection_scope",
+   "fieldtype": "Select",
+   "label": "Inspection Scope",
+   "options": "\nOur Scope\nClient Scope"
+  },
+  {
+   "depends_on": "eval:doc.inspection_scope != 'Client Scope'",
+   "fieldname": "product_certificate_confirmed_on",
+   "fieldtype": "Date",
+   "label": "Product Certificate Draft Confirmed by Client On"
+  },
+  {
    "fieldname": "inspection_agency",
    "fieldtype": "Data",
    "label": "Inspection Agency"
   },
   {
+   "depends_on": "eval:doc.inspection_scope != 'Client Scope'",
    "fieldname": "inspection_agent",
    "fieldtype": "Data",
    "label": "Agent"
   },
   {
+   "depends_on": "eval:doc.inspection_scope != 'Client Scope'",
    "fieldname": "inspection_location",
    "fieldtype": "Data",
    "label": "Location"
   },
   {
+   "depends_on": "eval:doc.inspection_scope != 'Client Scope'",
    "fieldname": "inspection_request_date",
    "fieldtype": "Date",
    "label": "Requested On"
@@ -764,7 +805,7 @@
    "fieldname": "inspection_status",
    "fieldtype": "Select",
    "label": "Inspection Status",
-   "options": "\nNot Started\nAgent Assigned\nRequested\nScheduled\nCompleted\nDraft Report\nClient Approved\nFinal Report"
+   "options": "\nNot Started\nAgent Assigned\nRequested\nScheduled\nCompleted\nDraft Report\nFinal Report"
   },
   {
    "fieldname": "inspection_report_no",
@@ -780,18 +821,27 @@
    "default": "0",
    "fieldname": "inspection_client_approved",
    "fieldtype": "Check",
+   "hidden": 1,
    "label": "Client Approved"
+  },
+  {
+   "depends_on": "eval:doc.inspection_scope != 'Client Scope'",
+   "fieldname": "coc_draft_confirmed_on",
+   "fieldtype": "Date",
+   "label": "COC Draft Confirmed by Client On"
   },
   {
    "fieldname": "column_break_inspection_2",
    "fieldtype": "Column Break"
   },
   {
+   "depends_on": "eval:doc.inspection_scope != 'Client Scope'",
    "fieldname": "inspection_invoice_no",
    "fieldtype": "Data",
    "label": "Inspection Invoice No"
   },
   {
+   "depends_on": "eval:doc.inspection_scope != 'Client Scope'",
    "fieldname": "inspection_invoice_amount",
    "fieldtype": "Currency",
    "label": "Inspection Invoice Amount",
@@ -799,6 +849,7 @@
   },
   {
    "default": "Not Applicable",
+   "depends_on": "eval:doc.inspection_scope != 'Client Scope'",
    "fieldname": "inspection_payment_status",
    "fieldtype": "Select",
    "label": "Accounts Payment Status",
@@ -976,7 +1027,7 @@
   },
   {
    "depends_on": "eval:doc.payment_route=='Through Letter of Credit'",
-   "description": "LC acceptance and negotiation -- SOP G.c.ii.3.g",
+   "description": "LC acceptance and negotiation",
    "fieldname": "lc_section",
    "fieldtype": "Section Break",
    "label": "Letter of Credit"
@@ -1069,7 +1120,7 @@
    "label": "Freight & Booking"
   },
   {
-   "description": "Compare CHA quotes on price, transit time and free days -- SOP G.c.i.1-2",
+   "description": "Compare CHA quotes on price, transit time and free days",
    "fieldname": "freight_section",
    "fieldtype": "Section Break",
    "label": "Freight Comparison"
@@ -1217,7 +1268,21 @@
   {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 2",
-   "description": "Dispatch planning, container booking, loading and e-sealing -- SOP G.c.i.3-7",
+   "description": "Full loads by size, or the volume and weight of a part load (LCL)",
+   "fieldname": "container_counts_section",
+   "fieldtype": "Section Break",
+   "label": "Container Type & Count"
+  },
+  {
+   "fieldname": "container_counts",
+   "fieldtype": "Table",
+   "label": "Containers Required",
+   "options": "Export Container Count"
+  },
+  {
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:doc.stage_index >= 2",
+   "description": "Dispatch planning and loading. Container numbers, seals, weights and packages come from the Containers table on the Documents tab once it has rows",
    "fieldname": "container_section",
    "fieldtype": "Section Break",
    "label": "Container & Dispatch"
@@ -1225,15 +1290,18 @@
   {
    "fieldname": "container_type",
    "fieldtype": "Select",
+   "hidden": 1,
    "label": "Container Type",
    "options": "\n20 GP\n40 GP\n40 HC\n20 OT\n40 OT\nLCL\nOther"
   },
   {
    "fieldname": "no_of_containers",
    "fieldtype": "Int",
+   "hidden": 1,
    "label": "No of Containers"
   },
   {
+   "depends_on": "eval:!(doc.containers && doc.containers.length)",
    "fieldname": "container_no",
    "fieldtype": "Small Text",
    "label": "Container No(s)"
@@ -1256,10 +1324,11 @@
    "depends_on": "eval:!(doc.mode == 'Sea' && doc.shipment_type == 'LCL')",
    "fieldname": "customs_seal_no",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Customs Seal No"
   },
   {
-   "depends_on": "eval:!(doc.mode == 'Sea' && doc.shipment_type == 'LCL')",
+   "depends_on": "eval:!(doc.mode == 'Sea' && doc.shipment_type == 'LCL') && !(doc.containers && doc.containers.length)",
    "fieldname": "shipping_line_seal_no",
    "fieldtype": "Data",
    "label": "Shipping Line Seal No"
@@ -1269,18 +1338,21 @@
    "fieldtype": "Column Break"
   },
   {
+   "depends_on": "eval:!(doc.containers && doc.containers.length)",
    "fieldname": "net_weight",
    "fieldtype": "Float",
    "label": "Total Net Weight (KGS)",
    "precision": "3"
   },
   {
+   "depends_on": "eval:!(doc.containers && doc.containers.length)",
    "fieldname": "gross_weight",
    "fieldtype": "Float",
    "label": "Total Gross Weight (KGS)",
    "precision": "3"
   },
   {
+   "depends_on": "eval:!(doc.containers && doc.containers.length)",
    "fieldname": "no_of_packages",
    "fieldtype": "Int",
    "label": "Total No of Packages"
@@ -1289,27 +1361,15 @@
    "default": "0",
    "fieldname": "vgm_submitted",
    "fieldtype": "Check",
+   "hidden": 1,
    "label": "VGM Submitted"
   },
   {
    "default": "0",
    "fieldname": "form_13_received",
    "fieldtype": "Check",
+   "hidden": 1,
    "label": "Form 13 Received from CHA"
-  },
-  {
-   "collapsible": 1,
-   "collapsible_depends_on": "eval:doc.stage_index >= 2",
-   "description": "One row per container -- feeds the VGM, the invoice and the packing list",
-   "fieldname": "containers_section",
-   "fieldtype": "Section Break",
-   "label": "Containers"
-  },
-  {
-   "fieldname": "containers",
-   "fieldtype": "Table",
-   "label": "Containers",
-   "options": "Export Container"
   },
   {
    "collapsible": 1,
@@ -1332,8 +1392,22 @@
   },
   {
    "collapsible": 1,
+   "collapsible_depends_on": "eval:doc.stage_index >= 2",
+   "description": "One row per container -- feeds the VGM, the invoice and the packing list",
+   "fieldname": "containers_section",
+   "fieldtype": "Section Break",
+   "label": "Containers"
+  },
+  {
+   "fieldname": "containers",
+   "fieldtype": "Table",
+   "label": "Containers",
+   "options": "Export Container"
+  },
+  {
+   "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 1",
-   "description": "Documents required by the customs department -- SOP G.c.i.5",
+   "description": "Documents required by the customs department",
    "fieldname": "pre_shipment_section",
    "fieldtype": "Section Break",
    "label": "Pre-Shipment Document Checklist"
@@ -1356,6 +1430,7 @@
    "label": "CHA & Checklist"
   },
   {
+   "description": "Defaults to the date the container is loaded",
    "fieldname": "cha_docs_sent_on",
    "fieldtype": "Date",
    "label": "Documents Sent to CHA On"
@@ -1364,13 +1439,14 @@
    "default": "Not Sent",
    "fieldname": "cha_checklist_status",
    "fieldtype": "Select",
+   "hidden": 1,
    "label": "Checklist Status",
    "options": "\nNot Sent\nAwaiting Checklist\nUnder Review\nCorrections Sent\nApproved"
   },
   {
    "fieldname": "cha_checklist",
    "fieldtype": "Attach",
-   "label": "CHA Checklist"
+   "label": "Checklist Attachment"
   },
   {
    "fieldname": "column_break_cha",
@@ -1379,6 +1455,7 @@
   {
    "fieldname": "cha_checklist_approved_by",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Checklist Approved By",
    "options": "User",
    "read_only": 1
@@ -1386,12 +1463,12 @@
   {
    "fieldname": "cha_checklist_approved_on",
    "fieldtype": "Date",
-   "label": "Checklist Approved On",
-   "read_only": 1
+   "label": "Checklist Approved On"
   },
   {
    "fieldname": "cha_checklist_remarks",
    "fieldtype": "Small Text",
+   "hidden": 1,
    "label": "Checklist Remarks"
   },
   {
@@ -1423,6 +1500,7 @@
   {
    "fieldname": "examination_report",
    "fieldtype": "Attach",
+   "hidden": 1,
    "label": "Examination Report"
   },
   {
@@ -1517,10 +1595,10 @@
   {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 2",
-   "description": "Who signs this shipment's documents, and the broker clearing it",
+   "description": "Who signs this shipment's documents",
    "fieldname": "signatory_section",
    "fieldtype": "Section Break",
-   "label": "Signatory & Customs Broker"
+   "label": "Document Signatory"
   },
   {
    "description": "Leave blank to use the default from Export Tracker Settings",
@@ -1531,11 +1609,13 @@
   {
    "fieldname": "signatory_designation",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Signatory Designation"
   },
   {
    "fieldname": "signatory_contact",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Signatory Mobile"
   },
   {
@@ -1546,17 +1626,34 @@
    "description": "e.g. the CHA, or DHL Express (India) Pvt. Ltd. for air courier shipments",
    "fieldname": "customs_broker_name",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Customs Broker / Courier"
   },
   {
    "fieldname": "customs_broker_designation",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Broker Designation"
   },
   {
    "fieldname": "customs_broker_id_card",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Broker ID Card Number"
+  },
+  {
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:doc.stage_index >= 2",
+   "description": "The agencies clearing this shipment -- the CHA and the forwarder are sometimes different",
+   "fieldname": "customs_brokers_section",
+   "fieldtype": "Section Break",
+   "label": "Customs Broker / Customs"
+  },
+  {
+   "fieldname": "customs_brokers",
+   "fieldtype": "Table",
+   "label": "Customs Broker / Customs",
+   "options": "Export Customs Broker"
   },
   {
    "fieldname": "tab_post_shipment",
@@ -1566,7 +1663,7 @@
   {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 5",
-   "description": "Document set depends on the route -- SOP G.c.ii",
+   "description": "Document set depends on the route",
    "fieldname": "post_shipment_section",
    "fieldtype": "Section Break",
    "label": "Post-Shipment Document Checklist"
@@ -1589,7 +1686,7 @@
    "fieldname": "coo_type",
    "fieldtype": "Select",
    "label": "Certificate of Origin Type",
-   "options": "Not Applicable\nMACCIA / Federation\nISFTA (India Sri-Lanka FTA)\nCCVO (Nigeria)"
+   "options": "Not Applicable\nMACCIA / Federation\nISFTA (India Sri-Lanka FTA)"
   },
   {
    "fieldname": "coo_no",
@@ -1631,7 +1728,7 @@
    "fieldname": "bl_type",
    "fieldtype": "Select",
    "label": "Bill of Lading Type",
-   "options": "\nSeaway Bill of Lading (Telex BL)\nOriginal BL"
+   "options": "\nOriginal BL\nSeaway BL\nTelex BL"
   },
   {
    "fieldname": "bl_no",
@@ -1646,6 +1743,7 @@
   {
    "fieldname": "bl_attachment",
    "fieldtype": "Attach",
+   "hidden": 1,
    "label": "BL Copy"
   },
   {
@@ -1655,11 +1753,13 @@
   {
    "fieldname": "draft_bl_received_on",
    "fieldtype": "Date",
+   "hidden": 1,
    "label": "Draft BL Received On"
   },
   {
    "fieldname": "draft_bl_sent_on",
    "fieldtype": "Date",
+   "hidden": 1,
    "label": "Draft BL Sent to Client On"
   },
   {
@@ -1671,24 +1771,27 @@
    "depends_on": "eval:doc.bl_type=='Original BL'",
    "fieldname": "bl_courier_no",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Courier No (Original BL)"
   },
   {
    "depends_on": "eval:doc.bl_type=='Original BL'",
    "fieldname": "bl_courier_date",
    "fieldtype": "Date",
+   "hidden": 1,
    "label": "Couriered On"
   },
   {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 6",
+   "depends_on": "eval:doc.payment_route && doc.payment_route != 'Direct through Client'",
    "fieldname": "submission_section",
    "fieldtype": "Section Break",
-   "label": "Submission to Bank (For Direct Payment/LC)"
+   "label": "Submission to Bank (Bank Collection / LC)"
   },
   {
    "default": "0",
-   "description": "Bank documents cannot be submitted without management signature -- SOP G.c.ii.2.f.v",
+   "description": "Bank documents cannot be submitted without management signature",
    "fieldname": "management_signed",
    "fieldtype": "Check",
    "label": "Signed by Management"
@@ -1749,13 +1852,20 @@
    "default": "0",
    "fieldname": "client_acknowledged",
    "fieldtype": "Check",
+   "hidden": 1,
    "label": "Client Acknowledged"
   },
   {
-   "depends_on": "client_acknowledged",
+   "fieldname": "client_confirmation",
+   "fieldtype": "Select",
+   "label": "Client Confirmation on Document Set",
+   "options": "\nYes\nNo"
+  },
+  {
+   "depends_on": "client_confirmation",
    "fieldname": "client_ack_date",
    "fieldtype": "Date",
-   "label": "Acknowledged On"
+   "label": "Confirmed On"
   },
   {
    "fieldname": "originals_section",
@@ -1828,7 +1938,7 @@
   {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 8",
-   "description": "Cannot start before the final payment is received -- SOP I",
+   "description": "Cannot start before the final payment is received",
    "fieldname": "closure_section",
    "fieldtype": "Section Break",
    "label": "Bank Closure"
@@ -1884,7 +1994,7 @@
   {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 11",
-   "description": "Master Details handed to the consultant -- SOP J",
+   "description": "Master Details handed to the consultant",
    "fieldname": "incentive_section",
    "fieldtype": "Section Break",
    "label": "Export Incentive"
@@ -1937,7 +2047,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-20 10:20:45.502300",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Shipment",

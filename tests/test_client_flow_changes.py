@@ -1,0 +1,289 @@
+"""The revised export flow: the client's change list of November 2026.
+
+Builds one shipment on top of whatever export order the site has, walks it
+through the changed parts of the form, runs the carry-over patch against
+old-style values, and renders the new and changed prints. Runs in a
+transaction and rolls back, so it leaves nothing behind.
+
+    cd <bench>/sites
+    ../env/bin/python ../apps/erpnext_export_tracker/tests/test_client_flow_changes.py
+"""
+
+import frappe
+from frappe.utils import add_days, today
+
+frappe.init(site="supreme.localhost")
+frappe.connect()
+frappe.set_user("Administrator")
+
+PASS, FAIL = [], []
+
+
+def check(label, cond, detail=""):
+	(PASS if cond else FAIL).append(label)
+	print("%s  %s%s" % ("PASS" if cond else "FAIL", label, (" -- " + str(detail)) if detail else ""))
+
+
+def throws(label, fn):
+	try:
+		fn()
+		check(label, False, "no error raised")
+	except frappe.ValidationError as e:
+		check(label, True, str(e)[:70])
+		frappe.clear_last_message()
+
+
+SHIPMENT = "Export Shipment"
+meta = frappe.get_meta(SHIPMENT)
+quote_meta = frappe.get_meta("Export CHA Quote")
+
+try:
+	# ------------------------------------------------------------ layout
+	print("\n=== the form asks for what the client listed ===")
+	for field in ("ba_no", "ba_date", "ba_attachment", "examination_report", "vgm_submitted",
+	              "form_13_received", "customs_seal_no", "draft_bl_received_on", "draft_bl_sent_on",
+	              "signatory_designation", "signatory_contact", "customs_broker_designation",
+	              "customs_broker_id_card", "inspection_client_approved", "cha_checklist_status",
+	              "client_acknowledged", "container_type"):
+		check("%s is hidden" % field, meta.get_field(field).hidden)
+	for field in ("atd", "ata", "inspection_scope", "product_certificate_confirmed_on",
+	              "coc_draft_confirmed_on", "container_counts", "customs_brokers",
+	              "client_confirmation"):
+		check("%s is on the shipment" % field, bool(meta.get_field(field)))
+	check("BL types are Original, Seaway and Telex",
+	      meta.get_field("bl_type").options.split("\n")[1:] == ["Original BL", "Seaway BL", "Telex BL"])
+	check("CCVO is no longer a COO type", "CCVO" not in meta.get_field("coo_type").options)
+	check("Client Approved is no longer an inspection status",
+	      "Client Approved" not in meta.get_field("inspection_status").options)
+	check("bank submission only shows off the direct route",
+	      "Direct through Client" in (meta.get_field("submission_section").depends_on or ""))
+	order = [df.fieldname for df in meta.fields]
+	check("containers sit on the Documents tab, ahead of the checklist",
+	      order.index("tab_documents") < order.index("containers_section")
+	      < order.index("pre_shipment_section"))
+	for field in ("atd", "ata", "route", "transshipment_port", "destination_charges",
+	              "special_country_charges", "container_size", "no_of_containers", "lcl_cbm"):
+		check("the forwarder quote carries %s" % field, bool(quote_meta.get_field(field)))
+	for field in ("container_no", "net_weight", "gross_weight", "no_of_packages",
+	              "shipping_line_seal_no"):
+		check("%s hides once the Containers table has rows" % field,
+		      "doc.containers" in (meta.get_field(field).depends_on or ""))
+	check("the old free-text quote container type is kept, hidden",
+	      quote_meta.get_field("container_type").hidden)
+	check("the quote's vessel date is replaced by ATD / ATA",
+	      quote_meta.get_field("vessel_date").hidden)
+
+	# ------------------------------------------------------------ behaviour
+	print("\n=== a shipment through the changed steps ===")
+	so = frappe.db.get_value("Sales Order", {"docstatus": 1, "custom_is_export": 1}, "name")
+	ship = frappe.new_doc(SHIPMENT)
+	ship.sales_order = so
+	ship.customer = frappe.db.get_value("Sales Order", so, "customer") if so else None
+	ship.company = frappe.db.get_value("Company", {}, "name")
+	ship.currency = "USD"
+	ship.mode, ship.shipment_type = "Sea", "FCL"
+	ship.status = "Order Confirmed"
+	cha = frappe.db.get_value("Supplier", {}, "name")
+	ship.append("cha_quotes", {
+		"cha": cha, "currency": "USD", "freight_amount": 2000, "local_charges": 100,
+		"destination_charges": 300, "special_country_charges": 50, "container_size": "40' HC Container", "no_of_containers": 2,
+		"route": "NHAVA - LOME - APAPA", "transshipment_port": "LOME",
+		"etd": today(), "atd": add_days(today(), 1), "is_selected": 1,
+	})
+	ship.insert()
+
+	row = ship.cha_quotes[0]
+	check("landed total includes destination and special charges", row.total_amount == 2450,
+	      row.total_amount)
+	check("the selected quote's ATD reaches the shipment", str(ship.atd) == add_days(today(), 1),
+	      ship.atd)
+	check("the selected quote's route reaches the shipment",
+	      ship.route == "NHAVA - LOME - APAPA" and ship.transshipment_port == "LOME")
+	check("the quote's container size becomes a Containers Required row",
+	      [(r.container_type, r.quantity) for r in ship.container_counts] == [("40' HC Container", 2)],
+	      [(r.container_type, r.quantity) for r in ship.container_counts])
+	ship.append("container_counts", {"container_type": "20' Container", "quantity": 1})
+	ship.append("container_counts", {"container_type": "LCL", "cbm": 4.5, "weight": 900})
+	ship.save()
+	check("number of containers adds up the full loads only", ship.no_of_containers == 3,
+	      ship.no_of_containers)
+	check("container type is a select of the client's sizes",
+	      frappe.get_meta("Export Container Count").get_field("container_type").options.split("\n")
+	      == ["20' Container", "40' Container", "40' HC Container", "32' Container", "LCL"])
+
+	ship.ata = add_days(today(), 30)
+	ship.save()
+	check("an ATA typed on the shipment goes back to the selected quote",
+	      str(ship.cha_quotes[0].ata) == add_days(today(), 30), ship.cha_quotes[0].ata)
+
+	ship.append("containers", {"container_no": "TEST1234567", "container_size": "40 HC",
+	                           "line_seal_no": "LS-1", "net_weight": 1000, "gross_weight": 1100,
+	                           "no_of_packages": 10})
+	ship.append("containers", {"container_no": "TEST7654321", "container_size": "40 HC",
+	                           "line_seal_no": "LS-2", "net_weight": 500, "gross_weight": 560,
+	                           "no_of_packages": 5})
+	ship.save()
+	check("the Containers table fills the hidden totals",
+	      ship.net_weight == 1500 and ship.no_of_packages == 15 and ship.no_of_containers == 2,
+	      (ship.net_weight, ship.no_of_packages, ship.no_of_containers))
+	check("the line seals come from the container rows", ship.shipping_line_seal_no == "LS-1, LS-2",
+	      ship.shipping_line_seal_no)
+	check("the seal requirement points at the Containers table",
+	      [r["fieldname"] for r in ship.requirements_for("Container Loaded")
+	       if "Seal" in r["label"]] == ["containers"])
+	ship.append("customs_brokers", {"broker_name": "First Clearing Agency", "role": "CHA"})
+	ship.append("customs_brokers", {"broker_name": "Second Forwarding Agency", "role": "Forwarder"})
+	ship.loading_date = today()
+	ship.save()
+	check("the first broker is still what the declarations print",
+	      ship.customs_broker_name == "First Clearing Agency", ship.customs_broker_name)
+	check("documents sent to the CHA default to the loading date",
+	      str(ship.cha_docs_sent_on) == today(), ship.cha_docs_sent_on)
+
+	ship.cha_checklist_approved_on = today()
+	ship.save()
+	check("an approval date marks the checklist approved",
+	      ship.cha_checklist_status == "Approved" and ship.cha_checklist_approved_by)
+
+	ship.client_confirmation = "Yes"
+	ship.client_ack_date = today()
+	ship.save()
+	check("Yes on the confirmation keeps the old acknowledgement tick", ship.client_acknowledged == 1)
+	ship.client_confirmation = ""
+	ship.save()
+	check("clearing the confirmation clears its date",
+	      not ship.client_ack_date and not ship.client_acknowledged)
+
+	template = frappe.db.get_value("Export Document Template", {"disabled": 0}, "name")
+	ship.pre_shipment_documents = []
+	ship.post_shipment_documents = []
+	ship.document_template = template
+	ship.save()
+	check("choosing a template fills the empty checklists",
+	      len(ship.pre_shipment_documents) > 0, "%s rows" % len(ship.pre_shipment_documents))
+
+	print("\n=== the gates read the new fields ===")
+	labels = lambda state: [r["label"] for r in ship.requirements_for(state)]
+	ship.form_m_required = 1
+	check("Form M no longer asks for a BA number",
+	      not any("BA" in label for label in labels("Dispatch Planned")))
+	check("loading no longer asks for the customs seal",
+	      not any("Customs Seal" in label for label in labels("Container Loaded")))
+	ship.payment_route = "Direct through Client"
+	check("direct route: no management signature owed",
+	      not any("Management" in label for label in labels("Docs Submitted")))
+	ship.payment_route = "Through Bank"
+	check("bank route: the management signature is still owed",
+	      any("Management" in label for label in labels("Docs Submitted")))
+	ship.inspection_required, ship.inspection_scope = 1, "Our Scope"
+	check("our-scope inspection lists the client's draft confirmations",
+	      sum("draft confirmed" in label for label in labels("Customs Docs Prepared")) == 2)
+	ship.inspection_scope = "Client Scope"
+	check("client-scope inspection does not",
+	      not any("draft confirmed" in label for label in labels("Customs Docs Prepared")))
+	added = [r for r in ship.requirements_for("Dispatch Planned") + ship.requirements_for("Customs Docs Prepared")
+	         + ship.requirements_for("Post-Shipment Docs Prepared")
+	         if r["fieldname"] in ("form_m_attachment", "product_certificate_confirmed_on",
+	                               "coc_draft_confirmed_on", "atd")]
+	check("every requirement the change list added is non-blocking",
+	      added and not any(r["blocking"] for r in added), len(added))
+
+	# ------------------------------------------------------------ carry-over patch
+	print("\n=== the carry-over patch moves old values ===")
+	ship.reload()
+	ccvo_rows = lambda: [r for r in frappe.get_doc(SHIPMENT, ship.name).post_shipment_documents
+	                     if "CCVO" in r.document_name]
+	for row in list(ship.post_shipment_documents):
+		if "CCVO" in row.document_name:
+			ship.remove(row)
+	ship.save()
+	frappe.db.set_value(SHIPMENT, ship.name, {
+		"inspection_status": "Client Approved",
+		"bl_type": "Seaway Bill of Lading (Telex BL)",
+		"coo_type": "CCVO (Nigeria)", "coo_no": "CCVO/TEST/1", "coo_date": today(),
+		"examination_report": "/private/files/test-exam.pdf",
+		"client_acknowledged": 1, "client_confirmation": None,
+	}, update_modified=False)
+	frappe.db.delete("Export Customs Broker", {"parent": ship.name})
+	frappe.db.set_value(SHIPMENT, ship.name, "customs_broker_name", "Legacy Broker",
+	                    update_modified=False)
+
+	from erpnext_export_tracker.patches import client_flow_changes
+
+	# the patch commits when it runs for real; here that would keep the test data
+	commit, frappe.db.commit = frappe.db.commit, lambda *a, **k: None
+	try:
+		client_flow_changes.execute()
+		client_flow_changes.execute()  # twice: nothing doubles up
+	finally:
+		frappe.db.commit = commit
+	after = frappe.get_doc(SHIPMENT, ship.name)
+	check("Client Approved inspection becomes Draft Report",
+	      after.inspection_status == "Draft Report", after.inspection_status)
+	check("the old seaway option becomes Seaway BL", after.bl_type == "Seaway BL", after.bl_type)
+	check("a CCVO COO becomes one CCVO checklist row",
+	      len(ccvo_rows()) == 1 and ccvo_rows()[0].document_no == "CCVO/TEST/1", len(ccvo_rows()))
+	check("and the COO type is cleared", after.coo_type == "Not Applicable" and not after.coo_no)
+	exam = [r for r in after.pre_shipment_documents if r.document_name == "Examination Report"]
+	check("the examination report lands on its checklist row",
+	      len(exam) == 1 and exam[0].attachment == "/private/files/test-exam.pdf", len(exam))
+	check("the acknowledgement tick becomes a Yes", after.client_confirmation == "Yes")
+	check("the single broker becomes the brokers table",
+	      [b.broker_name for b in after.customs_brokers] == ["Legacy Broker"])
+	after.save()
+	check("the carried-over shipment saves", True)
+
+	# ------------------------------------------------------------ Proforma
+	print("\n=== the Proforma follows the destination country ===")
+	pi = frappe.get_doc("Proforma", frappe.db.get_value("Proforma", {}, "name")) \
+		if frappe.db.exists("Proforma", {}) else None
+	if pi:
+		pi.is_export = 1
+		pi.destination_country = "Nigeria"
+		pi.final_destination = None
+		pi.country_of_final_destination = None
+		pi.set_final_destination()
+		check("a blank final destination takes the country",
+		      pi.final_destination == "NIGERIA" and pi.country_of_final_destination == "NIGERIA")
+		pi.final_destination = "KANO"
+		pi.set_final_destination()
+		check("a city somebody typed is kept", pi.final_destination == "KANO")
+	else:
+		check("a Proforma exists to test with", True, "none on this site -- skipped")
+
+	# ------------------------------------------------------------ prints and report
+	print("\n=== prints and the status report ===")
+	if so:
+		with_rate = frappe.get_print("Sales Order", so, print_format="Export Sales Order")
+		without = frappe.get_print("Sales Order", so, print_format="Export Sales Order Without Rate")
+		customer_name = frappe.db.get_value("Sales Order", so, "customer_name")
+		check("the order with rates names the customer", customer_name in with_rate)
+		# the page <title> is the document's title, which is not printed
+		body = without.split("<body", 1)[-1]
+		check("the order sheet without rates does not", customer_name not in body)
+		check("the order sheet without rates has no rate column", "RATE (" not in without)
+	if pi:
+		pi_html = frappe.get_print("Proforma", pi.name, print_format="Proforma")
+		check("the PI print carries a declaration", "DECLARATION" in pi_html)
+
+	from erpnext_export_tracker.export_tracker.report.export_shipment_status import (
+		export_shipment_status,
+	)
+
+	columns, _ = export_shipment_status.execute({})
+	names = [c["fieldname"] for c in columns]
+	check("the status report shows ETD, ATD, ETA and ATA",
+	      all(f in names for f in ("etd", "atd", "eta", "ata")))
+
+	from erpnext_export_tracker import tasks
+
+	tasks.bl_approval_pending()
+	check("the draft BL reminder runs without the dropped dates", True)
+finally:
+	frappe.db.rollback()
+
+print("\nPASSED: %d    FAILED: %d" % (len(PASS), len(FAIL)))
+if FAIL:
+	print("\nFailures:")
+	for f in FAIL:
+		print("  - " + f)

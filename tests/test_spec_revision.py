@@ -40,17 +40,17 @@ check("tabs split Payment and Closure",
 for gone in ("named_place", "leo_date", "fob_value", "next_step_html"):
 	check("%s is gone from the shipment" % gone, not meta.get_field(gone))
 check("BL field renamed", meta.get_field("bl_no").label == "BL / AWB No / LR Number")
-check("bank submission section renamed",
-      meta.get_field("submission_section").label
-      == "Submission to Bank (For Direct Payment/LC)")
+check("bank submission section only for bank / LC routes",
+      "Direct through Client" in (meta.get_field("submission_section").depends_on or ""),
+      meta.get_field("submission_section").depends_on)
 check("seals hide on a sea LCL",
-      "LCL" in (meta.get_field("customs_seal_no").depends_on or ""),
-      meta.get_field("customs_seal_no").depends_on)
+      "LCL" in (meta.get_field("shipping_line_seal_no").depends_on or ""),
+      meta.get_field("shipping_line_seal_no").depends_on)
 check("FOB value now on the invoice", frappe.db.has_column("Sales Invoice", "custom_fob_value"))
 
 q = frappe.get_meta("Export CHA Quote")
-check("CHA quote has vessel line and date",
-      bool(q.get_field("vessel_line")) and bool(q.get_field("vessel_date")))
+check("CHA quote has vessel line, ATD and ATA",
+      all(q.get_field(f) for f in ("vessel_line", "atd", "ata")))
 check("CHA quote currency defaults to USD", q.get_field("currency").default == "USD")
 c = frappe.get_meta("Export Container")
 check("container has line / RFID / SGS seals",
@@ -65,7 +65,9 @@ if not ship:
 doc = frappe.get_doc("Export Shipment", ship)
 doc.selected_cha = None
 doc.customs_broker_name = None
-doc.cha_docs_sent_on = today()
+doc.customs_brokers = []
+# a date the loading date did not fill in -- that one is not somebody forwarding
+doc.cha_docs_sent_on = add_days(doc.loading_date or today(), -1)
 throws("forwarding without CHA details is refused", doc.save)
 
 doc.reload()
