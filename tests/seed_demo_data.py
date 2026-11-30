@@ -154,7 +154,7 @@ def add_quotes(ship):
 	for cha, fr, local, thc, doc, other, transit, free, vessel, offset in rows:
 		ship.append("cha_quotes", {
 			"cha": cha, "quote_date": today(), "currency": "USD",
-			"container_size": "40' HC Container", "no_of_containers": 1, "freight_amount": fr, "local_charges": local,
+			"container_size": "40 HC", "no_of_containers": 1, "freight_amount": fr, "local_charges": local,
 			"thc": thc, "documentation_charges": doc, "other_charges": other,
 			"transit_days": transit, "free_days": free, "vessel": vessel,
 			"etd": add_days(today(), offset), "eta": add_days(today(), offset + transit),
@@ -260,7 +260,9 @@ else:
 	ship.status = "Customs Docs Prepared"
 	ship.save()
 
-	# -- loading and sealing
+	# -- loading and sealing: the container booked on the freight quote is
+	# replaced by the two that actually went out
+	ship.set("containers", [])
 	for n, (cno, pkgs, net, gross) in enumerate((
 		("MSCU7734112", 214, 6120, 6310),
 		("TGHU4419087", 198, 5840, 6020),
@@ -507,7 +509,7 @@ else:
 	):
 		ship.append("cha_quotes", {
 			"cha": cha, "quote_date": today(), "currency": "USD",
-			"container_size": "40' HC Container", "no_of_containers": 1, "freight_amount": fr, "local_charges": local,
+			"container_size": "40 HC", "no_of_containers": 1, "freight_amount": fr, "local_charges": local,
 			"thc": thc, "documentation_charges": doc, "other_charges": other,
 			"transit_days": transit, "free_days": free, "vessel": vessel,
 			"etd": add_days(today(), off), "eta": add_days(today(), off + transit)})

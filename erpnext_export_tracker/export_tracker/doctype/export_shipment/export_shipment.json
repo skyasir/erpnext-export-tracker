@@ -172,8 +172,6 @@
   "si_cutoff",
   "vgm_cutoff",
   "doc_cutoff",
-  "container_counts_section",
-  "container_counts",
   "container_section",
   "container_type",
   "no_of_containers",
@@ -189,11 +187,10 @@
   "no_of_packages",
   "vgm_submitted",
   "form_13_received",
-  "packing_section",
-  "packing_items",
   "tab_documents",
   "containers_section",
   "containers",
+  "packing_items",
   "pre_shipment_section",
   "document_template",
   "pre_shipment_documents",
@@ -1268,20 +1265,6 @@
   {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 2",
-   "description": "Full loads by size, or the volume and weight of a part load (LCL)",
-   "fieldname": "container_counts_section",
-   "fieldtype": "Section Break",
-   "label": "Container Type & Count"
-  },
-  {
-   "fieldname": "container_counts",
-   "fieldtype": "Table",
-   "label": "Containers Required",
-   "options": "Export Container Count"
-  },
-  {
-   "collapsible": 1,
-   "collapsible_depends_on": "eval:doc.stage_index >= 2",
    "description": "Dispatch planning and loading. Container numbers, seals, weights and packages come from the Containers table on the Documents tab once it has rows",
    "fieldname": "container_section",
    "fieldtype": "Section Break",
@@ -1372,20 +1355,6 @@
    "label": "Form 13 Received from CHA"
   },
   {
-   "collapsible": 1,
-   "collapsible_depends_on": "eval:doc.stage_index >= 2",
-   "description": "Detail lines for the packing list, grouped by container",
-   "fieldname": "packing_section",
-   "fieldtype": "Section Break",
-   "label": "Packing Details"
-  },
-  {
-   "fieldname": "packing_items",
-   "fieldtype": "Table",
-   "label": "Packing Items",
-   "options": "Export Packing Item"
-  },
-  {
    "fieldname": "tab_documents",
    "fieldtype": "Tab Break",
    "label": "Documents"
@@ -1393,16 +1362,22 @@
   {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 2",
-   "description": "One row per container -- feeds the VGM, the invoice and the packing list",
+   "description": "One row per container: add its size when booking, its number, seals and weights at loading (one LCL row for a part load). The packing lines below say what goes into which container.",
    "fieldname": "containers_section",
    "fieldtype": "Section Break",
-   "label": "Containers"
+   "label": "Containers & Packing"
   },
   {
    "fieldname": "containers",
    "fieldtype": "Table",
    "label": "Containers",
    "options": "Export Container"
+  },
+  {
+   "fieldname": "packing_items",
+   "fieldtype": "Table",
+   "label": "Packing Items",
+   "options": "Export Packing Item"
   },
   {
    "collapsible": 1,
@@ -2047,7 +2022,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 12:00:00.000000",
+ "modified": "2026-12-01 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Shipment",

@@ -490,7 +490,7 @@ pencil) and in the Compare dialog below.
 | In the row editor | |
 |---|---|
 | Quote Date, Currency | what they quoted |
-| Containers | **Container Type** — 20', 40', 40' HC, 32' (Nepal and Bhutan by road) or LCL — with the **No of Containers**, or for LCL the **Volume (CBM)** and **Weight (KGS)**. A mixed load is quoted as one row per size |
+| Containers | **Container Type** — 20 FEET, 32 FEET (Nepal and Bhutan by road), 40 FEET, 40 HC or LCL — with the **No of Containers**, or for LCL the **Volume (CBM)** and **Weight (KGS)**. A mixed load is quoted as one row per size |
 | Charges | Ocean / Air Freight, Local Charges, THC, Documentation, Haulage, Other Charges — the SOP's charge lines, totalled into Landed Total as you type |
 | Schedule & Terms | Vessel, Vessel Line, ETD, ETA, Transit Days, Free Days, and **ATD** / **ATA** — the actual departure and arrival, entered on the day they happen |
 | Route & Additional Charges | Route, Transshipment Port, **Destination Charges** and **Special Country Charges** — both added into the Landed Total |
@@ -510,9 +510,9 @@ CHA**, **Selected Freight**, **Transit Days** and **Free Days** mirror it
 automatically, the vessel and ETA copy across if the shipment does not have them
 yet, and ticking a second row clears the first. The selected row's **ATD**,
 **ATA**, route, transshipment port and destination / special charges are kept in
-step with the shipment — enter them on either and the other follows — and its
-container type becomes the shipment's first *Containers Required* row when that
-table is still empty.
+step with the shipment — enter them on either and the other follows — and the
+containers it quoted for become rows in the shipment's **Containers** table (one
+per container, size filled in, number blank) when that table is still empty.
 
 > **Gates:**
 > - Two rows selected → *"Only one CHA quote can be marked as Selected. Rows 1, 2 are all selected."*
@@ -560,9 +560,11 @@ cargo makes this sailing:
 
 Within three days of any of them the shipment shows a **red or amber indicator**
 at the top of the form, and the daily reminder mails the desk. Confirm size, type
-and availability, then check the **Container Type & Count** table above
-*Container & Dispatch* — one row per size (20', 40', 40' HC, 32', or LCL with its
-volume and weight). The selected quote's size arrives there by itself.
+and availability, then check the **Containers** table under *Containers &
+Packing* on the *Documents* tab — one row per container with its size (20 FEET,
+32 FEET, 40 FEET, 40 HC), or one LCL row with the volume and weight. The rows the
+selected quote booked are already there; add or remove rows if the booking
+changed.
 
 ### Step 7.4 — Advance
 *Actions → Plan Dispatch*. Status → **Dispatch Planned**.
@@ -667,11 +669,12 @@ insurance policy (the insurer), SONCAP, SGS, the examination report and Form 13.
 The app tracks who owes each one, whether it has arrived, and holds the file on
 the checklist row via **Responsibility** and **Attachment**.
 
-Before Container Loaded, fill the **Containers** table — one row per container
-with its seal, packages, net and gross weight, plus the weighbridge details. That
-one table drives the VGM form, the container rows on the invoice, and the packing
-list's grouping and per-container totals. Then fill **Packing Details**: one row
-per part per container. Package numbers (1 TO 4, 5 TO 129, …) are assigned
+Before Container Loaded, complete the **Containers** table — the rows planned by
+size get their container number, seals, packages, net and gross weight, plus the
+weighbridge details. Container Loaded waits until every planned container has a
+number. That one table drives the VGM form, the container rows on the invoice,
+and the packing list's grouping and per-container totals. Directly under it, fill
+**Packing Items**: one row per part per container. Package numbers (1 TO 4, 5 TO 129, …) are assigned
 automatically, running consecutively across the whole list.
 
 > Export documents print with **international digit grouping** (185,079.90), not

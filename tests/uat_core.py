@@ -209,7 +209,6 @@ ship.reload()
 ship.loading_date = today()
 ship.container_no = "MSBU7434841"
 ship.no_of_containers = 3
-ship.append("container_counts", {"container_type": "40' HC Container", "quantity": 3})
 ship.shipping_line_seal_no = "SL-77120"
 ship.net_weight = 7060
 ship.gross_weight = 7080

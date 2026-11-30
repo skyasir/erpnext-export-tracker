@@ -50,8 +50,7 @@ NEXT_ACTION = {
 
 ROUTE_DIRECT = "Direct through Client"
 
-# container sizes; the shipment holds a row per size, the
-# forwarder quote one size (a quote row cannot hold a table of its own)
+# a part load: one container row with its volume, but no container of our own
 LCL = "LCL"
 
 # what the selected forwarder quote carries over to the shipment
@@ -84,7 +83,6 @@ class ExportShipment(Document):
 			copy_party(self, "consignee", "buyer")
 		self.sync_cha_quotes()
 		self.sync_containers()
-		self.sync_container_counts()
 		self.sync_customs_brokers()
 		self.default_cha_sent_on()
 		self.sync_client_confirmation()
@@ -223,13 +221,14 @@ class ExportShipment(Document):
 					row.set(field, mine)
 				elif theirs:
 					self.set(field, theirs)
-			if row.container_size and not self.container_counts:
-				self.append("container_counts", {
-					"container_type": row.container_size,
-					"quantity": row.no_of_containers if row.container_size != LCL else 0,
-					"cbm": row.lcl_cbm if row.container_size == LCL else 0,
-					"weight": row.lcl_weight if row.container_size == LCL else 0,
-				})
+			# the booked size becomes the container rows, numbered at loading
+			if row.container_size and not self.containers:
+				if row.container_size == LCL:
+					self.append("containers", {"container_size": LCL, "cbm": row.lcl_cbm,
+					                           "gross_weight": row.lcl_weight})
+				else:
+					for _i in range(max(cint(row.no_of_containers), 1)):
+						self.append("containers", {"container_size": row.container_size})
 		else:
 			self.selected_cha = None
 			self.selected_freight_amount = 0
@@ -247,7 +246,7 @@ class ExportShipment(Document):
 			return
 
 		self.container_no = "\n".join(c.container_no for c in self.containers if c.container_no)
-		self.no_of_containers = len(self.containers)
+		self.no_of_containers = len([c for c in self.containers if c.container_size != LCL])
 		self.net_weight = sum(flt(c.net_weight) for c in self.containers)
 		self.gross_weight = sum(flt(c.gross_weight) for c in self.containers)
 		self.no_of_packages = sum(int(c.no_of_packages or 0) for c in self.containers)
@@ -264,15 +263,6 @@ class ExportShipment(Document):
 					_("Packing row {0} names container {1}, which is not in the Containers "
 					  "table.").format(row.idx, row.container_no)
 				)
-
-	def sync_container_counts(self):
-		"""The containers required, by size, stand in for the number of
-		containers until the Containers table has rows."""
-		if self.containers:
-			return
-		total = sum(cint(r.quantity) for r in self.container_counts if r.container_type != LCL)
-		if total:
-			self.no_of_containers = total
 
 	def sync_customs_brokers(self):
 		"""Several agencies may clear one shipment, so they are a table now; the
@@ -534,6 +524,10 @@ class ExportShipment(Document):
 	def reached(self, state):
 		return self.state_index() >= STATE_ORDER.index(state)
 
+	def unnumbered_containers(self):
+		"""Rows planned by size whose number has not been entered yet."""
+		return [c for c in self.containers if c.container_size != LCL and not c.container_no]
+
 	def seals_apply(self):
 		"""Whether this consignment is sealed by us at all.
 
@@ -626,7 +620,8 @@ class ExportShipment(Document):
 		elif state == "Container Loaded":
 			out += [
 				R(_("Container Loaded On"), self.loading_date, "loading_date"),
-				R(_("Container No(s)"), self.container_no, "containers"),
+				R(_("Container No(s)"), self.container_no and not self.unnumbered_containers(),
+				  "containers"),
 			]
 			# the customs seal is recorded under E-Seal now
 			if self.seals_apply():

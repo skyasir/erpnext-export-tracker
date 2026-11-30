@@ -47,7 +47,7 @@ try:
 	              "client_acknowledged", "container_type"):
 		check("%s is hidden" % field, meta.get_field(field).hidden)
 	for field in ("atd", "ata", "inspection_scope", "product_certificate_confirmed_on",
-	              "coc_draft_confirmed_on", "container_counts", "customs_brokers",
+	              "coc_draft_confirmed_on", "customs_brokers",
 	              "client_confirmation"):
 		check("%s is on the shipment" % field, bool(meta.get_field(field)))
 	check("BL types are Original, Seaway and Telex",
@@ -86,7 +86,7 @@ try:
 	cha = frappe.db.get_value("Supplier", {}, "name")
 	ship.append("cha_quotes", {
 		"cha": cha, "currency": "USD", "freight_amount": 2000, "local_charges": 100,
-		"destination_charges": 300, "special_country_charges": 50, "container_size": "40' HC Container", "no_of_containers": 2,
+		"destination_charges": 300, "special_country_charges": 50, "container_size": "40 HC", "no_of_containers": 2,
 		"route": "NHAVA - LOME - APAPA", "transshipment_port": "LOME",
 		"etd": today(), "atd": add_days(today(), 1), "is_selected": 1,
 	})
@@ -99,32 +99,38 @@ try:
 	      ship.atd)
 	check("the selected quote's route reaches the shipment",
 	      ship.route == "NHAVA - LOME - APAPA" and ship.transshipment_port == "LOME")
-	check("the quote's container size becomes a Containers Required row",
-	      [(r.container_type, r.quantity) for r in ship.container_counts] == [("40' HC Container", 2)],
-	      [(r.container_type, r.quantity) for r in ship.container_counts])
-	ship.append("container_counts", {"container_type": "20' Container", "quantity": 1})
-	ship.append("container_counts", {"container_type": "LCL", "cbm": 4.5, "weight": 900})
-	ship.save()
-	check("number of containers adds up the full loads only", ship.no_of_containers == 3,
-	      ship.no_of_containers)
-	check("container type is a select of the client's sizes",
-	      frappe.get_meta("Export Container Count").get_field("container_type").options.split("\n")
-	      == ["20' Container", "40' Container", "40' HC Container", "32' Container", "LCL"])
+	check("the quote's booking becomes one unnumbered container row each",
+	      [(r.container_size, r.container_no) for r in ship.containers] == [("40 HC", None)] * 2,
+	      [(r.container_size, r.container_no) for r in ship.containers])
+	check("two planned containers count as two", ship.no_of_containers == 2, ship.no_of_containers)
+	ship.loading_date = today()
+	check("loading waits until every planned container is numbered",
+	      not [r for r in ship.requirements_for("Container Loaded")
+	           if r["label"] == "Container No(s)"][0]["ok"])
+	ship.loading_date = None
+	check("container and quote sizes include 32 FEET and LCL",
+	      all(x in frappe.get_meta("Export Container").get_field("container_size").options
+	          for x in ("32 FEET", "LCL"))
+	      and "LCL" in quote_meta.get_field("container_size").options)
+	check("packing lines sit in the same section as the containers",
+	      order.index("containers") < order.index("packing_items") < order.index("pre_shipment_section")
+	      and not [f for f in order[order.index("containers"):order.index("packing_items")]
+	               if meta.get_field(f).fieldtype == "Section Break"])
 
 	ship.ata = add_days(today(), 30)
 	ship.save()
 	check("an ATA typed on the shipment goes back to the selected quote",
 	      str(ship.cha_quotes[0].ata) == add_days(today(), 30), ship.cha_quotes[0].ata)
 
-	ship.append("containers", {"container_no": "TEST1234567", "container_size": "40 HC",
-	                           "line_seal_no": "LS-1", "net_weight": 1000, "gross_weight": 1100,
-	                           "no_of_packages": 10})
-	ship.append("containers", {"container_no": "TEST7654321", "container_size": "40 HC",
-	                           "line_seal_no": "LS-2", "net_weight": 500, "gross_weight": 560,
-	                           "no_of_packages": 5})
+	# at loading the planned rows get their numbers, seals and weights
+	ship.containers[0].update({"container_no": "TEST1234567", "line_seal_no": "LS-1",
+	                           "net_weight": 1000, "gross_weight": 1100, "no_of_packages": 10})
+	ship.containers[1].update({"container_no": "TEST7654321", "line_seal_no": "LS-2",
+	                           "net_weight": 500, "gross_weight": 560, "no_of_packages": 5})
+	ship.append("containers", {"container_size": "LCL", "cbm": 4.5, "gross_weight": 900})
 	ship.save()
 	check("the Containers table fills the hidden totals",
-	      ship.net_weight == 1500 and ship.no_of_packages == 15 and ship.no_of_containers == 2,
+	      ship.net_weight == 1500 and ship.no_of_packages == 15 and ship.no_of_containers == 2,  # LCL row not counted
 	      (ship.net_weight, ship.no_of_packages, ship.no_of_containers))
 	check("the line seals come from the container rows", ship.shipping_line_seal_no == "LS-1, LS-2",
 	      ship.shipping_line_seal_no)
