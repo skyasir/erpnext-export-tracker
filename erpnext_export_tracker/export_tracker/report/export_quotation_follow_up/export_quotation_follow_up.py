@@ -1,4 +1,4 @@
-"""SOP D / E -- open export quotations and where the follow-up stands."""
+"""Open export quotations and where the follow-up stands."""
 
 import frappe
 from frappe import _

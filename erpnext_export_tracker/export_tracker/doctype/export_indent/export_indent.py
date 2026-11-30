@@ -41,7 +41,7 @@ class ExportIndent(Document):
 
 	def validate_approval_sequence(self):
 		"""Management signs off only after production has confirmed the technical
-		details -- SOP G.a."""
+		details."""
 		if self.management_approved and not self.production_confirmed:
 			frappe.throw(
 				_("Production must confirm the technical details before management approval.")
@@ -82,7 +82,7 @@ class ExportIndent(Document):
 
 @frappe.whitelist()
 def make_export_indent(sales_order):
-	"""Build the indent from the Sales Order -- SOP G.a, replacing the Excel sheet."""
+	"""Build the indent from the Sales Order, replacing the Excel sheet."""
 	if not frappe.has_permission("Export Indent", "create"):
 		frappe.throw(_("Not permitted to create an Export Indent."), frappe.PermissionError)
 

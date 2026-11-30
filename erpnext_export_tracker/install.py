@@ -586,7 +586,7 @@ def make_workflow():
 
 
 # ----------------------------------------------------------------------
-# document templates -- SOP G.c.i.5 and G.c.ii
+# document templates
 # ----------------------------------------------------------------------
 PRE_SHIPMENT_BASE = [
 	("Commercial Invoice", 1, "Export Dept"),
@@ -622,7 +622,7 @@ POST_LC = POST_BANK + [
 	("Letter of Credit Copy", 1, "Customer"),
 ]
 
-# destination specific certification -- SOP G.c.i.5.a and G.c.ii.1.c
+# destination specific certification
 # these are the destinations Supreme ships to; add your own as needed
 COUNTRY_EXTRAS = {
 	"Nigeria": [
@@ -698,14 +698,13 @@ def upsert_template(name, rows, destination_country=None, payment_route="Any", i
 
 
 # ----------------------------------------------------------------------
-# country profiles -- SOP section 2C: nothing about a destination is hard-coded
+# country profiles: nothing about a destination is hard-coded
 # ----------------------------------------------------------------------
 COUNTRY_PROFILES = {
 	"Nigeria": {
 		"inspection_required": 1,
 		"inspection_agency": "SONCAP",
 		"form_m_required": 1,
-		"coo_type": "CCVO (Nigeria)",
 		"special_requirement": (
 			"The buyer opens Form M and the BA number before shipment. "
 			"SONCAP inspection applies; the CCVO goes with the post-shipment set."
@@ -758,7 +757,7 @@ def make_country_profiles():
 
 
 # ----------------------------------------------------------------------
-# export control tower -- SOP section 39
+# export control tower
 # ----------------------------------------------------------------------
 OPEN_STATES = [
 	"Order Confirmed",
@@ -770,6 +769,10 @@ OPEN_STATES = [
 ]
 
 # (name, doctype, filters, function, aggregate field, colour)
+# a draft BL is approved between sailing and the post-shipment set; the dates
+# the draft came in and went out are no longer recorded
+BL_APPROVAL_STATES = ["Shipped", "Post-Shipment Docs Prepared"]
+
 NUMBER_CARDS = [
 	(
 		"Export Quotations Pending",
@@ -861,7 +864,7 @@ NUMBER_CARDS = [
 		"Export BL Approval Pending",
 		"Export Shipment",
 		[
-			["Export Shipment", "draft_bl_received_on", "is", "set"],
+			["Export Shipment", "status", "in", BL_APPROVAL_STATES],
 			["Export Shipment", "bl_client_approved_on", "is", "not set"],
 		],
 		"Count",

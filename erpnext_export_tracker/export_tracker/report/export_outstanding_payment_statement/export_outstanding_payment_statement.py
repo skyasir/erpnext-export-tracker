@@ -1,4 +1,4 @@
-"""SOP G.h.2 -- Outstanding Payment Statement for management reporting."""
+"""Outstanding Payment Statement for management reporting."""
 
 import frappe
 from frappe import _

@@ -126,7 +126,7 @@ ACTIVE_STATES = [
 
 
 def cutoffs_approaching(days=3):
-	"""Vessel, SI, VGM and documentation cut-offs -- SOP section 40.
+	"""Vessel, SI, VGM and documentation cut-offs.
 
 	A missed cut-off rolls the whole shipment to the next vessel, so this is the
 	one alert the desk cannot afford to read late.
@@ -172,7 +172,7 @@ def cutoffs_approaching(days=3):
 
 
 def compliance_pending():
-	"""Form M / BA and pre-shipment inspection -- SOP sections 9 and 16."""
+	"""Form M / BA and pre-shipment inspection."""
 	blocks = []
 
 	form_m = frappe.get_all(
@@ -234,31 +234,37 @@ def compliance_pending():
 
 
 def bl_approval_pending(days=2):
-	"""Draft BL sent to the client and still unapproved -- SOP section 28."""
-	cutoff = add_days(today(), -days)
+	"""Shipped, and the client has still not approved the draft BL.
+
+	Counted from the actual sailing date, or the estimated one until the actual
+	is entered; the draft BL's own received and sent dates are no longer kept.
+	"""
+	from erpnext_export_tracker.install import BL_APPROVAL_STATES
+
+	cutoff = getdate(add_days(today(), -days))
 	rows = frappe.get_all(
 		"Export Shipment",
 		filters={
-			"draft_bl_received_on": ["<=", cutoff],
+			"status": ["in", BL_APPROVAL_STATES],
 			"bl_client_approved_on": ["is", "not set"],
-			"status": ["not in", ["EBRC Generated"]],
 		},
-		fields=["name", "customer_name", "draft_bl_received_on", "draft_bl_sent_on"],
+		fields=["name", "customer_name", "etd", "atd", "status"],
 		limit=100,
 	)
+	rows = [r for r in rows if (r.atd or r.etd) and getdate(r.atd or r.etd) <= cutoff]
 	if not rows:
 		return []
 
 	return [
 		table(
 			"Draft BL awaiting client approval",
-			["Shipment", "Customer", "Draft Received", "Sent to Client"],
+			["Shipment", "Customer", "Sailed", "Stage"],
 			[
 				[
 					link("Export Shipment", r.name),
 					r.customer_name or "",
-					formatdate(r.draft_bl_received_on),
-					formatdate(r.draft_bl_sent_on) if r.draft_bl_sent_on else "-",
+					formatdate(r.atd or r.etd) + ("" if r.atd else " (ETD)"),
+					r.status,
 				]
 				for r in rows
 			],
@@ -267,7 +273,7 @@ def bl_approval_pending(days=2):
 
 
 def production_update_overdue(days=7):
-	"""The weekly readiness update -- SOP section 12 -- has gone stale."""
+	"""The weekly readiness update has gone stale."""
 	cutoff = add_days(today(), -days)
 	rows = frappe.get_all(
 		"Export Shipment",

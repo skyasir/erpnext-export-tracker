@@ -106,7 +106,7 @@
    "fieldname": "coo_type",
    "fieldtype": "Select",
    "label": "Default Certificate of Origin",
-   "options": "Not Applicable\nMACCIA / Federation\nISFTA (India Sri-Lanka FTA)\nCCVO (Nigeria)"
+   "options": "Not Applicable\nMACCIA / Federation\nISFTA (India Sri-Lanka FTA)"
   },
   {
    "description": "Shown to the user on every shipment to this country",
@@ -139,7 +139,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-06 10:00:00.000000",
+ "modified": "2026-11-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Country Profile",

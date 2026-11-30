@@ -79,6 +79,7 @@ class Proforma(SellingController):
 		self.set_status()
 		fill_parties(self)
 		self.sync_buyer()
+		self.set_final_destination()
 		self.validate_export_details()
 
 	def on_submit(self):
@@ -102,6 +103,20 @@ class Proforma(SellingController):
 		self.status = status
 		if update:
 			self.db_set("status", status, update_modified=False)
+
+	def set_final_destination(self):
+		"""Final Destination and Country of Final Destination follow the destination
+		country. A destination somebody narrowed to a city
+		is left alone; only a blank, or the previous country's name, is replaced.
+		"""
+		if not (self.is_export and self.destination_country):
+			return
+		country = self.destination_country.upper()
+		before = self.get_doc_before_save()
+		previous = ((before and before.destination_country) or "").upper()
+		for field in ("final_destination", "country_of_final_destination"):
+			if not self.get(field) or self.get(field).upper() == previous:
+				self.set(field, country)
 
 	def sync_buyer(self):
 		if self.is_export and self.buyer_same_as_consignee:

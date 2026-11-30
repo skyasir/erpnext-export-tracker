@@ -1,0 +1,109 @@
+{#- With rates and the customer's name -#}
+{%- set company = frappe.get_doc("Company", doc.company) -%}
+{%- set cur = doc.currency -%}
+{%- macro txt(v) -%}{{ (v or "") | replace("&", "&amp;") }}{%- endmacro -%}
+{%- macro blk(v) -%}{{ (v or "") | replace("&", "&amp;") | replace("\n", "<br>") }}{%- endmacro -%}
+
+<style>
+	.so { width: 100%; border-collapse: collapse; font-family: Arial, Helvetica, sans-serif;
+	      font-size: 8.5pt; color: #000; table-layout: fixed; }
+	.so td { border: 1px solid #000; padding: 2px 4px; vertical-align: top; word-wrap: break-word; }
+	.so .t { text-align: center; font-size: 13pt; font-weight: bold; }
+	.so .lbl { text-align: center; font-weight: bold; font-size: 7.5pt; }
+	.so .ctr { text-align: center; }
+	.so .rt { text-align: right; }
+	.so .b { font-weight: bold; }
+	.so .tot { font-weight: bold; text-align: right; }
+	.so .sig { height: 60px; vertical-align: bottom; }
+</style>
+
+<table class="so">
+	<tr><td class="t" colspan="6">SALES ORDER</td></tr>
+	<tr>
+		<td colspan="3">
+			<span class="b">{{ txt(company.company_name) | upper }}</span>
+		</td>
+		<td colspan="3">
+			<span class="b">Order No.: {{ doc.name }}</span><br>
+			Date: {{ frappe.utils.formatdate(doc.transaction_date, "dd.MM.yyyy") }}
+			{% if doc.delivery_date %}<br>Delivery By: {{ frappe.utils.formatdate(doc.delivery_date, "dd.MM.yyyy") }}{% endif %}
+			{% if doc.po_no %}<br>Customer PO: {{ txt(doc.po_no) }}{% endif %}
+		</td>
+	</tr>
+	<tr>
+		<td class="b" colspan="3">CUSTOMER:</td>
+		<td class="b" colspan="3">CONSIGNEE:</td>
+	</tr>
+	<tr>
+		<td colspan="3">
+			<span class="b">{{ txt(doc.customer_name) }}</span><br>
+			{{ blk(doc.address_display) }}
+		</td>
+		<td colspan="3">
+			<span class="b">{{ txt(doc.get("custom_consignee_name") or doc.customer_name) }}</span><br>
+			{{ blk(doc.get("custom_consignee_address") or doc.shipping_address) }}
+		</td>
+	</tr>
+	<tr>
+		<td class="lbl" colspan="3">PORT OF DISCHARGE / FINAL DESTINATION</td>
+		<td class="lbl" colspan="3">TERMS OF DELIVERY</td>
+	</tr>
+	<tr>
+		<td class="ctr" colspan="3">
+			{{ txt(doc.get("custom_port_of_discharge")) }}
+			{% if doc.get("custom_final_destination") %} / {{ txt(doc.get("custom_final_destination")) }}{% endif %}
+		</td>
+		<td class="ctr" colspan="3">{{ doc.incoterm or "" }} {{ doc.named_place or "" }}</td>
+	</tr>
+
+	<tr>
+		<td class="lbl" style="width: 7%;">ITEM NO.</td>
+		<td class="lbl" style="width: 41%;">DESCRIPTION OF GOODS</td>
+		<td class="lbl" style="width: 12%;">QUANTITY</td>
+		<td class="lbl" style="width: 8%;">UOM</td>
+		<td class="lbl" style="width: 14%;">RATE ({{ cur }})</td>
+		<td class="lbl" style="width: 18%;">AMOUNT ({{ cur }})</td>
+	</tr>
+	{% for item in doc.items %}
+	<tr>
+		<td class="ctr">{{ loop.index }}</td>
+		<td>
+			{{ txt(item.item_name) | upper }}
+			{% set extra = (item.description or "") | striptags | trim %}
+			{% if extra and extra | lower != (item.item_name or "") | lower %}
+				<br><span style="font-size: 7.5pt;">{{ txt(extra) }}</span>
+			{% endif %}
+		</td>
+		<td class="ctr">{{ "%g" | format(item.qty or 0) }}</td>
+		<td class="ctr">{{ (item.uom or "") | upper }}</td>
+		<td class="rt">{{ frappe.utils.fmt_money(item.rate, currency=cur, format="#,###.##") }}</td>
+		<td class="rt">{{ frappe.utils.fmt_money(item.amount, currency=cur, format="#,###.##") }}</td>
+	</tr>
+	{% endfor %}
+	<tr>
+		<td class="tot" colspan="5">NET TOTAL</td>
+		<td class="rt b">{{ frappe.utils.fmt_money(doc.net_total, currency=cur, format="#,###.##") }}</td>
+	</tr>
+	{% for tax in doc.taxes %}
+	<tr>
+		<td class="tot" colspan="5">{{ txt(tax.description) | upper }}</td>
+		<td class="rt">{{ frappe.utils.fmt_money(tax.tax_amount, currency=cur, format="#,###.##") }}</td>
+	</tr>
+	{% endfor %}
+	<tr>
+		<td class="tot" colspan="5">GRAND TOTAL</td>
+		<td class="rt b">{{ frappe.utils.fmt_money(doc.grand_total, currency=cur, format="#,###.##") }}</td>
+	</tr>
+	<tr>
+		<td class="b ctr" colspan="6">AMOUNT IN WORDS: {{ (doc.in_words or "") | upper }}</td>
+	</tr>
+	<tr>
+		<td class="sig" colspan="6">
+			<div style="text-align: right;">
+				<span class="b">{{ txt(company.company_name) }}</span>
+				<div style="height: 45px;"></div>
+				<u>Authorised Signature</u>
+			</div>
+		</td>
+	</tr>
+</table>

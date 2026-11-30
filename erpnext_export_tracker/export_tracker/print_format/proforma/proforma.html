@@ -120,7 +120,7 @@
 	</tr>
 	<tr>
 		<td class="grp" colspan="6">
-			{{ txt(s.goods_description) }}{% if hsn %} - {{ hsn | join(", ") }}{% endif %}
+			{{ blk(doc.goods_description or s.goods_description) }}{% if hsn %} - {{ hsn | join(", ") }}{% endif %}
 		</td>
 	</tr>
 
@@ -160,6 +160,20 @@
 	<tr>
 		<td class="b ctr" colspan="6">TOTAL AMOUNT IN WORDS: {{ (doc.in_words or "") | upper }}</td>
 	</tr>
+	<tr>
+		<td colspan="6">
+			<span class="b">DECLARATION:</span>
+			{{ txt(s.declaration_text) or "We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct." }}
+		</td>
+	</tr>
+	{% if doc.special_requirements %}
+	<tr>
+		<td colspan="6">
+			<span class="b">SPECIAL REQUIREMENTS:</span><br>
+			{{ blk(doc.special_requirements) }}
+		</td>
+	</tr>
+	{% endif %}
 	<tr>
 		<td class="sig" colspan="6">
 			<div style="text-align: right;">
