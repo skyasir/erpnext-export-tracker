@@ -7,6 +7,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, flt, getdate, today
 
+from erpnext_export_tracker.parties import copy_party, fill_parties
+
 from erpnext_export_tracker.export_tracker.doctype.export_country_profile.export_country_profile import (
 	get_profile,
 )
@@ -69,6 +71,9 @@ class ExportShipment(Document):
 		self.set_defaults_from_order()
 		self.apply_country_profile()
 		self.set_defaults_from_settings()
+		fill_parties(self)
+		if self.buyer_same_as_consignee:
+			copy_party(self, "consignee", "buyer")
 		self.sync_cha_quotes()
 		self.sync_containers()
 		self.number_packages()

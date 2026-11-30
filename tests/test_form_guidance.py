@@ -316,7 +316,7 @@ if os.path.exists(SIDEBAR):
 
 		# each export document opens filtered to its own Is Export flag
 		wanted = {
-			"Proforma Invoice": "is_export",
+			"Proforma": "is_export",
 			"Quotation": "custom_is_export",
 			"Sales Order": "custom_is_export",
 			"Sales Invoice": "custom_is_export",

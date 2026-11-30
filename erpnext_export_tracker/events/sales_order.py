@@ -1,6 +1,8 @@
 import frappe
 from frappe import _
 
+from erpnext_export_tracker.parties import field_pairs
+
 from erpnext_export_tracker.export_tracker.doctype.export_shipment.export_shipment import (
 	create_export_shipment,
 )
@@ -14,14 +16,14 @@ def after_insert(doc, method=None):
 	proforma's later edits to find their way across.
 	"""
 	pi = doc.get("custom_proforma_invoice")
-	if not pi or frappe.db.get_value("Proforma Invoice", pi, "sales_order"):
+	if not pi or frappe.db.get_value("Proforma", pi, "sales_order"):
 		return
 
 	# written straight to the row rather than through the document: the proforma
 	# is submitted by now, and its status is derived from this link, so both move
 	# together
 	frappe.db.set_value(
-		"Proforma Invoice", pi,
+		"Proforma", pi,
 		{"sales_order": doc.name, "status": "Ordered"},
 		update_modified=False,
 	)
@@ -41,20 +43,18 @@ def on_submit(doc, method=None):
 
 	# copy the order-level export attributes across
 	for source, target in (
-		("custom_consignee_name", "consignee_name"),
-		("custom_consignee_address", "consignee_address"),
-		("custom_buyer_name", "buyer_name"),
-		("custom_buyer_address", "buyer_address"),
+		*field_pairs("custom_", ""),
 		("custom_port_of_discharge", "port_of_discharge"),
 		("custom_final_destination", "final_destination"),
 		("custom_country_of_final_destination", "country_of_final_destination"),
 		("custom_terms_of_payment", "terms_of_payment"),
 	):
 		value = doc.get(source)
-		if value:
+		# the shipment keeps a party as text only, without the order's links
+		if value and shipment.meta.has_field(target):
 			shipment.db_set(target, value, update_modified=False)
 
-	if doc.get("custom_buyer_name"):
+	if doc.get("custom_buyer") or doc.get("custom_buyer_name"):
 		shipment.db_set("buyer_same_as_consignee", 0, update_modified=False)
 
 	doc.db_set("custom_export_shipment", shipment.name, update_modified=False)

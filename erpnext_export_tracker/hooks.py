@@ -26,7 +26,7 @@ after_migrate = [
 
 # ERPNext and India Compliance match a selling doctype by name against plain
 # module globals -- including the allow-list that decides who may price an item.
-# Those lists have to carry the Proforma Invoice in every process that serves
+# Those lists have to carry the Proforma in every process that serves
 # one, and fetching an item or a pricing rule never builds the document, so the
 # controller import cannot be relied on to put it there. Register at the start of
 # each request and each background job instead; it is a flag check after the
@@ -36,13 +36,19 @@ PRICING_REGISTER = "erpnext_export_tracker.selling_doctype.register"
 before_request = [PRICING_REGISTER]
 before_job = [PRICING_REGISTER]
 
+# export_parties.js wires Consignee / Buyer / Notify Party to Customer, Address
+# and Contact on every document that carries them
+PARTIES_JS = "public/js/export_parties.js"
+
 doctype_js = {
-	"Quotation": "public/js/quotation.js",
-	"Sales Order": "public/js/sales_order.js",
-	"Sales Invoice": "public/js/sales_invoice.js",
+	"Quotation": ["public/js/quotation.js", PARTIES_JS],
+	"Sales Order": ["public/js/sales_order.js", PARTIES_JS],
+	"Sales Invoice": ["public/js/sales_invoice.js", PARTIES_JS],
+	"Proforma": PARTIES_JS,
+	"Export Shipment": PARTIES_JS,
 }
 
-# Quotation -> Proforma Invoice -> Sales Order. Each document shows the next and
+# Quotation -> Proforma -> Sales Order. Each document shows the next and
 # the previous in its Connections, which neither erpnext doctype knows about on
 # its own -- this is the supported way to add to another app's dashboard.
 override_doctype_dashboards = {
@@ -51,7 +57,7 @@ override_doctype_dashboards = {
 }
 
 # India Compliance hooks its GST handling onto doctypes by name, so a document
-# it has never heard of gets none. A Proforma Invoice is a Sales Order that has
+# it has never heard of gets none. A Proforma is a Sales Order that has
 # not been agreed yet; proforma_gst runs whatever India Compliance registers for
 # the Sales Order, looked up at run time so its renames between releases don't
 # break the form.
@@ -60,11 +66,15 @@ PROFORMA_GST = "erpnext_export_tracker.proforma_gst"
 # India Compliance 16.11.1+ resolves its virtual GST fields per doctype through
 # this hook; older releases never read it.
 ic_virtual_field_resolvers = {
-	"Proforma Invoice": [f"{PROFORMA_GST}.resolve_virtual_fields"],
+	"Proforma": [f"{PROFORMA_GST}.resolve_virtual_fields"],
 }
 
+# fills a party's address and contact text from its links when a document was
+# mapped, imported or made through the API rather than filled in on the form
+FILL_PARTIES = "erpnext_export_tracker.parties.fill_custom_parties"
+
 doc_events = {
-	"Proforma Invoice": {
+	"Proforma": {
 		"onload": f"{PROFORMA_GST}.onload",
 		"before_print": f"{PROFORMA_GST}.before_print",
 		"before_validate": f"{PROFORMA_GST}.before_validate",
@@ -72,12 +82,17 @@ doc_events = {
 		"before_update_after_submit": f"{PROFORMA_GST}.before_update_after_submit",
 		"after_mapping": f"{PROFORMA_GST}.after_mapping",
 	},
+	"Quotation": {
+		"validate": FILL_PARTIES,
+	},
 	"Sales Order": {
+		"validate": FILL_PARTIES,
 		"after_insert": "erpnext_export_tracker.events.sales_order.after_insert",
 		"on_submit": "erpnext_export_tracker.events.sales_order.on_submit",
 		"on_cancel": "erpnext_export_tracker.events.sales_order.on_cancel",
 	},
 	"Sales Invoice": {
+		"validate": FILL_PARTIES,
 		"on_submit": "erpnext_export_tracker.events.sales_invoice.on_submit",
 		"on_cancel": "erpnext_export_tracker.events.sales_invoice.on_cancel",
 	},

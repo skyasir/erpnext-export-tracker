@@ -90,10 +90,135 @@ def get_custom_fields():
 		"module": MODULE,
 	}
 
-	consignee_fields = lambda insert_after: [  # noqa: E731
+	def party_column(party, label, insert_after, description=None, links=True):
+		"""One party's column: Customer, name, Address, address text, Contact
+		and its details. The text fields lock once a record is linked, because
+		the record fills them; unlinked they stay free for a party that is not a
+		Customer yet.
+
+		Without links (Sales Invoice) the column is the copied text only: that
+		table is close to MariaDB's 64 KB row limit, and the parties are picked
+		on the order before it. Contact person and phone are kept short there
+		for the same reason."""
+		f = lambda suffix: f"custom_{party}{suffix}"  # noqa: E731
+		if not links:
+			return [
+				{
+					"fieldname": f("_name"),
+					"label": f"{label} Name",
+					"fieldtype": "Data",
+					"insert_after": insert_after,
+					"description": description or "",
+					"module": MODULE,
+				},
+				{
+					"fieldname": f("_address"),
+					"label": "Address (as printed)",
+					"fieldtype": "Small Text",
+					"insert_after": f("_name"),
+					"read_only_depends_on": "",
+					"module": MODULE,
+				},
+				{
+					"fieldname": f("_contact_person"),
+					"label": "Contact Person",
+					"fieldtype": "Data",
+					"length": 100,
+					"insert_after": f("_address"),
+					"module": MODULE,
+				},
+				{
+					"fieldname": f("_phone"),
+					"label": "Phone",
+					"fieldtype": "Data",
+					"options": "Phone",
+					"length": 40,
+					"insert_after": f("_contact_person"),
+					"module": MODULE,
+				},
+				{
+					"fieldname": f("_email"),
+					"label": "Email",
+					"fieldtype": "Data",
+					"options": "Email",
+					"insert_after": f("_phone"),
+					"module": MODULE,
+				},
+			]
+		return [
+			{
+				"fieldname": f(""),
+				"label": label,
+				"fieldtype": "Link",
+				"options": "Customer",
+				"insert_after": insert_after,
+				"description": description or "",
+				"module": MODULE,
+			},
+			{
+				"fieldname": f("_name"),
+				"label": f"{label} Name",
+				"fieldtype": "Data",
+				"insert_after": f(""),
+				"description": "",
+				"module": MODULE,
+			},
+			{
+				"fieldname": f("_address_name"),
+				"label": f"{label} Address",
+				"fieldtype": "Link",
+				"options": "Address",
+				"insert_after": f("_name"),
+				"module": MODULE,
+			},
+			{
+				"fieldname": f("_address"),
+				"label": "Address (as printed)",
+				"fieldtype": "Small Text",
+				"insert_after": f("_address_name"),
+				"read_only_depends_on": f"eval:doc.{f('_address_name')}",
+				"module": MODULE,
+			},
+			{
+				"fieldname": f("_contact"),
+				"label": f"{label} Contact",
+				"fieldtype": "Link",
+				"options": "Contact",
+				"insert_after": f("_address"),
+				"module": MODULE,
+			},
+			{
+				"fieldname": f("_contact_person"),
+				"label": "Contact Person",
+				"fieldtype": "Data",
+				"insert_after": f("_contact"),
+				"read_only_depends_on": f"eval:doc.{f('_contact')}",
+				"module": MODULE,
+			},
+			{
+				"fieldname": f("_phone"),
+				"label": "Phone",
+				"fieldtype": "Data",
+				"options": "Phone",
+				"insert_after": f("_contact_person"),
+				"read_only_depends_on": f"eval:doc.{f('_contact')}",
+				"module": MODULE,
+			},
+			{
+				"fieldname": f("_email"),
+				"label": "Email",
+				"fieldtype": "Data",
+				"options": "Email",
+				"insert_after": f("_phone"),
+				"read_only_depends_on": f"eval:doc.{f('_contact')}",
+				"module": MODULE,
+			},
+		]
+
+	consignee_fields = lambda insert_after, links=True: [  # noqa: E731
 		{
 			"fieldname": "custom_export_details_section",
-			"label": "Consignee & Buyer",
+			"label": "Consignee, Buyer & Notify Party",
 			"fieldtype": "Section Break",
 			"insert_after": insert_after,
 			# both spelled out so an update clears what the old inline section
@@ -103,68 +228,34 @@ def get_custom_fields():
 			"depends_on": "",
 			"module": MODULE,
 		},
+		*party_column("consignee", "Consignee", "custom_export_details_section", links=links),
 		{
-			"fieldname": "custom_consignee_name",
-			"label": "Consignee Name",
-			"fieldtype": "Data",
-			"insert_after": "custom_export_details_section",
-			"module": MODULE,
-		},
-		{
-			"fieldname": "custom_consignee_address",
-			"label": "Consignee Address",
-			"fieldtype": "Small Text",
-			"insert_after": "custom_consignee_name",
-			"module": MODULE,
-		},
-		{
-			"fieldname": "custom_buyer_name",
-			"label": "Buyer Name",
-			"fieldtype": "Data",
-			"insert_after": "custom_consignee_address",
-			"description": "Leave blank if the buyer is the consignee",
-			"module": MODULE,
-		},
-		{
-			"fieldname": "custom_buyer_address",
-			"label": "Buyer Address",
-			"fieldtype": "Small Text",
-			"insert_after": "custom_buyer_name",
-			"module": MODULE,
-		},
-		{
-			"fieldname": "custom_notify_name",
-			"label": "Notify Party",
-			"fieldtype": "Data",
-			"insert_after": "custom_buyer_address",
-			"module": MODULE,
-		},
-		{
-			"fieldname": "custom_notify_address",
-			"label": "Notify Address",
-			"fieldtype": "Small Text",
-			"insert_after": "custom_notify_name",
-			"module": MODULE,
-		},
-		{
-			"fieldname": "custom_notify_email",
-			"label": "Notify Email",
-			"fieldtype": "Data",
-			"options": "Email",
-			"insert_after": "custom_notify_address",
-			"module": MODULE,
-		},
-		{
-			"fieldname": "custom_column_break_export",
+			"fieldname": "custom_column_break_buyer",
 			"fieldtype": "Column Break",
-			"insert_after": "custom_buyer_address",
+			"insert_after": "custom_consignee_email",
+			"module": MODULE,
+		},
+		*party_column("buyer", "Buyer", "custom_column_break_buyer",
+		              description="Leave blank if the buyer is the consignee", links=links),
+		{
+			"fieldname": "custom_column_break_notify",
+			"fieldtype": "Column Break",
+			"insert_after": "custom_buyer_email",
+			"module": MODULE,
+		},
+		*party_column("notify", "Notify Party", "custom_column_break_notify", links=links),
+		{
+			"fieldname": "custom_export_terms_section",
+			"label": "Destination & Terms",
+			"fieldtype": "Section Break",
+			"insert_after": "custom_notify_email",
 			"module": MODULE,
 		},
 		{
 			"fieldname": "custom_port_of_discharge",
 			"label": "Port of Discharge",
 			"fieldtype": "Data",
-			"insert_after": "custom_column_break_export",
+			"insert_after": "custom_export_terms_section",
 			"module": MODULE,
 		},
 		{
@@ -175,10 +266,16 @@ def get_custom_fields():
 			"module": MODULE,
 		},
 		{
+			"fieldname": "custom_column_break_export",
+			"fieldtype": "Column Break",
+			"insert_after": "custom_final_destination",
+			"module": MODULE,
+		},
+		{
 			"fieldname": "custom_country_of_final_destination",
 			"label": "Country of Final Destination",
 			"fieldtype": "Data",
-			"insert_after": "custom_final_destination",
+			"insert_after": "custom_column_break_export",
 			"module": MODULE,
 		},
 		{
@@ -320,9 +417,9 @@ def get_custom_fields():
 			*consignee_fields("custom_export_tab"),
 			{
 				"fieldname": "custom_proforma_invoice",
-				"label": "Proforma Invoice",
+				"label": "Proforma",
 				"fieldtype": "Link",
-				"options": "Proforma Invoice",
+				"options": "Proforma",
 				"insert_after": "custom_terms_of_payment",
 				"read_only": 1,
 				"description": "The proforma this order was raised from",
@@ -342,7 +439,7 @@ def get_custom_fields():
 		"Sales Invoice": [
 			is_export("is_pos"),
 			export_tab("Sales Invoice"),
-			*consignee_fields("custom_export_tab"),
+			*consignee_fields("custom_export_tab", links=False),
 			*invoice_shipping_fields,
 			{
 				"fieldname": "custom_fob_value",
@@ -854,13 +951,13 @@ def make_dashboard():
 # ----------------------------------------------------------------------
 # GST on a proforma
 # ----------------------------------------------------------------------
-# A Proforma Invoice is a Sales Order that has not been agreed yet, so it needs
+# A Proforma is a Sales Order that has not been agreed yet, so it needs
 # the same GST block. Rather than retype seventeen fields and watch them drift,
 # take India Compliance's own definitions and apply the ones it gives a Sales
 # Order to the proforma, and the ones it gives a Sales Order Item to ours.
 GST_SOURCE = {
-	"Sales Order": "Proforma Invoice",
-	"Sales Order Item": "Proforma Invoice Item",
+	"Sales Order": "Proforma",
+	"Sales Order Item": "Proforma Item",
 }
 
 
@@ -903,7 +1000,7 @@ def make_gst_custom_fields():
 		if frappe.db.get_single_value("GST Settings", "enable_reverse_charge_in_sales"):
 			source = SALES_REVERSE_CHARGE_FIELDS.get("Sales Order")
 			if source:
-				fields.setdefault("Proforma Invoice", []).append(
+				fields.setdefault("Proforma", []).append(
 					dict(source, module=MODULE)
 				)
 	except ImportError:

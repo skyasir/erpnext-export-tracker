@@ -1,7 +1,7 @@
-"""Give the Proforma Invoice the GST handling India Compliance gives a Sales Order.
+"""Give the Proforma the GST handling India Compliance gives a Sales Order.
 
 India Compliance hooks its GST handling onto doctypes by name, so a doctype it
-has never heard of gets none. A Proforma Invoice is a Sales Order that has not
+has never heard of gets none. A Proforma is a Sales Order that has not
 been agreed yet, so for each event below it runs whatever India Compliance has
 registered for the Sales Order.
 

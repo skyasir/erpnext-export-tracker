@@ -115,10 +115,10 @@ ITEM = frappe.db.get_value("Item", {"disabled": 0, "is_sales_item": 1,
                                     "has_variants": 0, "is_stock_item": 1}, "name")
 WAREHOUSE = frappe.db.get_value("Warehouse", {"company": COMPANY, "is_group": 0,
                                               "disabled": 0}, "name")
-pi_meta = frappe.get_meta("Proforma Invoice")
-check("named just Proforma Invoice", not frappe.db.exists("DocType", "Export Proforma Invoice"))
+pi_meta = frappe.get_meta("Proforma")
+check("named just Proforma", not frappe.db.exists("DocType", "Export Proforma"))
 check("has its own item table",
-      pi_meta.get_field("items").options == "Proforma Invoice Item",
+      pi_meta.get_field("items").options == "Proforma Item",
       pi_meta.get_field("items").options)
 check("uses the Sales Order tax table",
       pi_meta.get_field("taxes").options == "Sales Taxes and Charges")
@@ -127,7 +127,7 @@ check("export block is a gated tab, not the whole document",
 
 
 def build(is_export):
-	pi = frappe.new_doc("Proforma Invoice")
+	pi = frappe.new_doc("Proforma")
 	pi.customer = CUSTOMER
 	pi.company = COMPANY
 	pi.transaction_date = today()
@@ -160,8 +160,8 @@ check("domestic totals like an order",
       "net %s tax %s grand %s" % (dom.net_total, dom.total_taxes_and_charges,
                                   dom.grand_total))
 check("amount in words is filled", bool(dom.in_words), dom.in_words)
-check("rows are Proforma Invoice Items",
-      dom.items[0].doctype == "Proforma Invoice Item", dom.items[0].doctype)
+check("rows are Proforma Items",
+      dom.items[0].doctype == "Proforma Item", dom.items[0].doctype)
 
 # --- export
 pi = build(is_export=True)
@@ -171,7 +171,7 @@ check("base totals convert at the rate",
       pi.base_grand_total == pi.grand_total * 93,
       "%s = %s x 93" % (pi.base_grand_total, pi.grand_total))
 
-pi_no_consignee = frappe.new_doc("Proforma Invoice")
+pi_no_consignee = frappe.new_doc("Proforma")
 pi_no_consignee.update({"customer": CUSTOMER, "company": COMPANY, "is_export": 1,
                         "transaction_date": today(), "currency": "USD",
                         "conversion_rate": 93})
@@ -203,7 +203,7 @@ check("order carries the incoterm and named place",
       so.incoterm == "CIF" and so.named_place == "APAPA PORT, LAGOS")
 check("order points back at the proforma", so.custom_proforma_invoice == pi.name)
 check("proforma points at its order",
-      frappe.db.get_value("Proforma Invoice", pi.name, "sales_order") == so.name)
+      frappe.db.get_value("Proforma", pi.name, "sales_order") == so.name)
 
 pi.reload()
 pi.consignee_name = "ROYAL AGRO NIGERIA PLC."
@@ -212,8 +212,8 @@ so.reload()
 check("editing the proforma updates the draft order",
       so.custom_consignee_name == "ROYAL AGRO NIGERIA PLC.", so.custom_consignee_name)
 check("status turns to Ordered",
-      frappe.db.get_value("Proforma Invoice", pi.name, "status") == "Ordered",
-      frappe.db.get_value("Proforma Invoice", pi.name, "status"))
+      frappe.db.get_value("Proforma", pi.name, "status") == "Ordered",
+      frappe.db.get_value("Proforma", pi.name, "status"))
 
 # --- a domestic proforma raises a domestic order
 dom.submit()
@@ -222,7 +222,7 @@ check("a domestic order is not flagged as export", not dom_so.get("custom_is_exp
 
 for doc, label in ((pi, "export"), (dom, "domestic")):
 	try:
-		out = frappe.get_print("Proforma Invoice", doc.name, print_format="Proforma Invoice")
+		out = frappe.get_print("Proforma", doc.name, print_format="Proforma")
 		check("the %s proforma prints" % label, len(out) > 500, "%d chars" % len(out))
 	except Exception as e:
 		check("the %s proforma prints" % label, False, repr(e)[:120])
@@ -230,7 +230,7 @@ for doc, label in ((pi, "export"), (dom, "domestic")):
 print("\n=== 6. taxes and discount behave like an order ===")
 TAX_ACCOUNT = frappe.db.get_value("Account", {"company": COMPANY, "is_group": 0,
                                               "root_type": "Expense"}, "name")
-taxed = frappe.new_doc("Proforma Invoice")
+taxed = frappe.new_doc("Proforma")
 taxed.customer = CUSTOMER
 taxed.company = COMPANY
 taxed.transaction_date = today()
@@ -270,7 +270,7 @@ check("the order lands on the same grand total",
       taxed_so.grand_total == taxed.grand_total,
       "%s vs %s" % (taxed_so.grand_total, taxed.grand_total))
 try:
-	out = frappe.get_print("Proforma Invoice", taxed.name, print_format="Proforma Invoice")
+	out = frappe.get_print("Proforma", taxed.name, print_format="Proforma")
 	check("a taxed proforma prints its charges", "FREIGHT @ 10%" in out.upper(),
 	      "%d chars" % len(out))
 except Exception as e:

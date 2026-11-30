@@ -1,4 +1,4 @@
-// Quotation -> Proforma Invoice -> Sales Order. The order is raised from the
+// Quotation -> Proforma -> Sales Order. The order is raised from the
 // proforma, not from the quotation, so the proforma is the step that carries
 // the export block and the agreed figures.
 
@@ -9,10 +9,10 @@ frappe.ui.form.on("Quotation", {
 		// Customer, the same three a Quotation accepts; the party converts
 		// later, when the Sales Order is raised
 
-		frm.add_custom_button(__("Proforma Invoice"), () => {
+		frm.add_custom_button(__("Proforma"), () => {
 			frappe.model.open_mapped_doc({
-				method: "erpnext_export_tracker.export_tracker.doctype.proforma_invoice"
-					+ ".proforma_invoice.make_proforma_invoice",
+				method: "erpnext_export_tracker.export_tracker.doctype.proforma"
+					+ ".proforma.make_proforma_invoice",
 				frm: frm,
 				freeze_message: __("Raising the proforma invoice..."),
 			});

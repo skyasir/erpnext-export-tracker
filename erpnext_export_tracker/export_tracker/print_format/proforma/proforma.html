@@ -10,6 +10,14 @@
 {%- endfor -%}
 {%- macro txt(v) -%}{{ (v or "") | replace("&", "&amp;") }}{%- endmacro -%}
 {%- macro blk(v) -%}{{ (v or "") | replace("&", "&amp;") | replace("\n", "<br>") }}{%- endmacro -%}
+{%- macro contact(p, prefix="") -%}
+{%- set person = doc.get(prefix ~ p ~ "_contact_person") -%}
+{%- set phone = doc.get(prefix ~ p ~ "_phone") -%}
+{%- set email = doc.get(prefix ~ p ~ "_email") -%}
+{%- if person %}<br>ATTN: {{ txt(person) }}{% endif -%}
+{%- if phone %}<br>TEL: {{ txt(phone) }}{% endif -%}
+{%- if email %}<br>EMAIL: {{ txt(email) }}{% endif -%}
+{%- endmacro -%}
 
 <style>
 	.pi { width: 100%; border-collapse: collapse; font-family: Arial, Helvetica, sans-serif;
@@ -58,12 +66,26 @@
 		<td colspan="3">
 			<span class="b">{{ txt(doc.consignee_name or doc.customer_name) }}</span><br>
 			{{ blk(doc.consignee_address or doc.address_display) }}
+			{{ contact("consignee") }}
 		</td>
 		<td colspan="3">
 			<span class="b">{{ txt(doc.buyer_name or doc.consignee_name or doc.customer_name) }}</span><br>
 			{{ blk(doc.buyer_address or doc.consignee_address) }}
+			{{ contact("buyer" if doc.buyer_name else "consignee") }}
 		</td>
 	</tr>
+	{% if doc.notify_name %}
+	<tr>
+		<td class="b" colspan="6">NOTIFY PARTY:</td>
+	</tr>
+	<tr>
+		<td colspan="6">
+			<span class="b">{{ txt(doc.notify_name) }}</span><br>
+			{{ blk(doc.notify_address) }}
+			{{ contact("notify") }}
+		</td>
+	</tr>
+	{% endif %}
 
 	<tr>
 		<td class="lbl" colspan="2">TERMS OF DELIVERY</td>

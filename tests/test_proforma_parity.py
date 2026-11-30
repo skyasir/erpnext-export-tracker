@@ -1,4 +1,4 @@
-"""A Proforma Invoice is a Sales Order that has not been agreed yet.
+"""A Proforma is a Sales Order that has not been agreed yet.
 
 Rather than assert figures by hand, this builds the same document both ways and
 insists they come out the same -- items, taxes, GST, totals -- for an intra-state
@@ -102,13 +102,13 @@ SHAPE = lambda d: {
 }
 
 print("=== 1. structure ===")
-pi = frappe.get_meta("Proforma Invoice")
+pi = frappe.get_meta("Proforma")
 check("the proforma has its own item table",
-      pi.get_field("items").options == "Proforma Invoice Item",
+      pi.get_field("items").options == "Proforma Item",
       pi.get_field("items").options)
 check("no proforma row is left in the order's table",
       frappe.db.sql("select count(*) from `tabSales Order Item` "
-                    "where parenttype = 'Proforma Invoice'")[0][0] == 0)
+                    "where parenttype = 'Proforma'")[0][0] == 0)
 
 import json  # noqa: E402
 import os  # noqa: E402
@@ -117,7 +117,7 @@ ERPNEXT_SOI = os.path.join(os.path.dirname(frappe.get_app_path("erpnext")), "erp
                            "selling", "doctype", "sales_order_item",
                            "sales_order_item.json")
 standard = {f["fieldname"] for f in json.load(open(ERPNEXT_SOI))["fields"]}
-pii = {f.fieldname for f in frappe.get_meta("Proforma Invoice Item").fields}
+pii = {f.fieldname for f in frappe.get_meta("Proforma Item").fields}
 missing = sorted(standard - pii)
 check("every standard Sales Order Item field is on ours", not missing, missing[:8] or "none")
 
@@ -146,9 +146,9 @@ check("registration runs on every background job", et_hooks.PRICING_REGISTER in 
 
 register()
 
-check("registered as a selling doctype", "Proforma Invoice" in sales_doctypes)
-check("registered as a sales transaction", "Proforma Invoice" in party.SALES_TRANSACTION_TYPES)
-check("allowed to be priced", "Proforma Invoice" in pricing_rule.PRICING_TRANSACTION_DOCTYPES)
+check("registered as a selling doctype", "Proforma" in sales_doctypes)
+check("registered as a sales transaction", "Proforma" in party.SALES_TRANSACTION_TYPES)
+check("allowed to be priced", "Proforma" in pricing_rule.PRICING_TRANSACTION_DOCTYPES)
 
 
 def fetch_item(doctype):
@@ -169,7 +169,7 @@ def fetch_item(doctype):
 
 # the failure users hit: get_item_details is behind the same allow-list, so
 # before this the proforma answered every item with a bare "Invalid doctype"
-ok, detail = fetch_item("Proforma Invoice")
+ok, detail = fetch_item("Proforma")
 check("an item can be picked on a proforma", ok, "" if ok else detail)
 if ok:
 	_, order_detail = fetch_item("Sales Order")
@@ -181,9 +181,9 @@ try:
 	from india_compliance.gst_india.constants import SALES_DOCTYPES
 	from india_compliance.gst_india.overrides import transaction
 
-	check("registered with India Compliance", "Proforma Invoice" in SALES_DOCTYPES)
+	check("registered with India Compliance", "Proforma" in SALES_DOCTYPES)
 	check("registered for item-wise GST",
-	      "Proforma Invoice" in transaction.DOCTYPES_WITH_GST_DETAIL)
+	      "Proforma" in transaction.DOCTYPES_WITH_GST_DETAIL)
 except ImportError:
 	check("India Compliance present", False, "not installed")
 
@@ -198,7 +198,7 @@ print("\n=== 1b. the form is laid out like an order ===")
 def inside_of(tab_fieldname):
 	"""Fields that render under a given tab."""
 	out, seen = [], False
-	for df in frappe.get_meta("Proforma Invoice").fields:
+	for df in frappe.get_meta("Proforma").fields:
 		if df.fieldtype == "Tab Break":
 			if seen:
 				break
@@ -222,7 +222,7 @@ def layout(doctype):
 	return placement
 
 
-order_layout, proforma_layout = layout("Sales Order"), layout("Proforma Invoice")
+order_layout, proforma_layout = layout("Sales Order"), layout("Proforma")
 shared = set(order_layout) & set(proforma_layout)
 misplaced = sorted(fn for fn in shared if order_layout[fn] != proforma_layout[fn])
 check("shares most of the order's fields", len(shared) > 90, "%d shared" % len(shared))
@@ -240,11 +240,11 @@ for fieldname, where in (("place_of_supply", "SEC:Billing Address"),
 
 # a tab whose fields ended up outside it renders empty and the block looks lost
 print()
-for df in frappe.get_meta("Proforma Invoice").fields:
+for df in frappe.get_meta("Proforma").fields:
 	if df.fieldtype != "Tab Break":
 		continue
 	inside, seen = [], False
-	for other in frappe.get_meta("Proforma Invoice").fields:
+	for other in frappe.get_meta("Proforma").fields:
 		if other.fieldtype == "Tab Break":
 			if seen:
 				break
@@ -261,7 +261,7 @@ check("the export block is all on the export tab",
       sorted(inside_of("tab_export"))[:6])
 
 # the order's tabs, plus ours
-tabs = [df.label for df in frappe.get_meta("Proforma Invoice").fields
+tabs = [df.label for df in frappe.get_meta("Proforma").fields
         if df.fieldtype == "Tab Break"]
 check("keeps the order's tabs and adds Export Details",
       "Export Details" in tabs and "Address & Contact" in tabs and "Terms" in tabs, tabs)
@@ -277,7 +277,7 @@ for label, customer, export in (
 		continue
 
 	order = build("Sales Order", customer)
-	proforma = build("Proforma Invoice", customer, export=export)
+	proforma = build("Proforma", customer, export=export)
 	a, b = SHAPE(order), SHAPE(proforma)
 
 	for key in a:
@@ -287,7 +287,7 @@ for label, customer, export in (
 	# and the proforma turns into exactly that order
 	if export:
 		proforma.submit()
-		from erpnext_export_tracker.export_tracker.doctype.proforma_invoice.proforma_invoice import (
+		from erpnext_export_tracker.export_tracker.doctype.proforma.proforma import (
 			make_sales_order,
 		)
 
@@ -308,7 +308,7 @@ for label, customer, export in (
 		check("export: the order is flagged for export", raised.custom_is_export == 1)
 
 print("\n=== 7. quotation -> proforma -> order ===")
-from erpnext_export_tracker.export_tracker.doctype.proforma_invoice.proforma_invoice import (  # noqa: E402
+from erpnext_export_tracker.export_tracker.doctype.proforma.proforma import (  # noqa: E402
 	make_proforma_invoice,
 )
 
@@ -342,7 +342,7 @@ else:
 	proforma.insert()
 	check("the proforma remembers its quotation", proforma.quotation == quote.name)
 	check("quotation items arrive as proforma items",
-	      proforma.items[0].doctype == "Proforma Invoice Item"
+	      proforma.items[0].doctype == "Proforma Item"
 	      and len(proforma.items) == len(quote.items))
 	check("the quotation's taxes come across", len(proforma.taxes) == len(quote.taxes),
 	      "%d vs %d" % (len(proforma.taxes), len(quote.taxes)))
@@ -364,9 +364,9 @@ else:
 	      "%s / %s / %s" % (quote.grand_total, proforma.grand_total, raised.grand_total))
 
 	# each document shows the ones either side of it
-	for doctype, expected in (("Quotation", "Proforma Invoice"),
-	                          ("Sales Order", "Proforma Invoice"),
-	                          ("Proforma Invoice", "Sales Order")):
+	for doctype, expected in (("Quotation", "Proforma"),
+	                          ("Sales Order", "Proforma"),
+	                          ("Proforma", "Sales Order")):
 		dash = frappe.get_meta(doctype).get_dashboard_data()
 		shown = [i for g in dash.get("transactions", []) for i in g.get("items", [])]
 		check("%-18s connects to %s" % (doctype, expected), expected in shown, shown[:6])
@@ -392,7 +392,7 @@ for doctype, flag in (("Quotation", "custom_is_export"),
                       ("Sales Order", "custom_is_export"),
                       ("Sales Invoice", "custom_is_export"),
                       ("Delivery Note", "custom_is_export"),
-                      ("Proforma Invoice", "is_export")):
+                      ("Proforma", "is_export")):
 	meta, section, flag_column = frappe.get_meta(doctype), None, None
 	columns, current, column = {}, None, 1
 	for df in meta.fields:

@@ -1,5 +1,5 @@
 from frappe.model.document import Document
 
 
-class ProformaInvoiceItem(Document):
+class ProformaItem(Document):
 	pass

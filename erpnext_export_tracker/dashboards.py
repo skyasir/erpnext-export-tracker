@@ -1,11 +1,11 @@
 """Show the proforma in the Connections of the documents either side of it.
 
-Quotation -> Proforma Invoice -> Sales Order. Neither erpnext doctype knows the
+Quotation -> Proforma -> Sales Order. Neither erpnext doctype knows the
 proforma exists, and their `links` live in erpnext's own JSON, which a migrate
 would overwrite. Extending the dashboard through this hook leaves erpnext alone.
 """
 
-DOCTYPE = "Proforma Invoice"
+DOCTYPE = "Proforma"
 
 
 def quotation_dashboard(data=None):

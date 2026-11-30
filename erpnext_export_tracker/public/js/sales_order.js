@@ -51,8 +51,10 @@ frappe.ui.form.on("Sales Order", {
 	},
 
 	custom_is_export(frm) {
-		if (!frm.doc.custom_is_export || frm.doc.custom_consignee_name) return;
-		frm.set_value("custom_consignee_name", frm.doc.customer_name);
+		if (!frm.doc.custom_is_export) return;
+		if (frm.doc.custom_consignee || frm.doc.custom_consignee_name) return;
+		// the Customer fills the consignee's name, address and contact
+		frm.set_value("custom_consignee", frm.doc.customer);
 	},
 });
 
