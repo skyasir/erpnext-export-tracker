@@ -68,30 +68,58 @@ def reposition(doctype):
 	ours = {
 		f.fieldname: f.insert_after
 		for f in frappe.get_all("Custom Field", filters={"dt": doctype, "module": MODULE},
-		                        fields=["fieldname", "insert_after"])
+		                        fields=["fieldname", "insert_after"], order_by="idx asc, creation asc")
 	}
 	if not ours:
 		return
 
-	rest = [f for f in order if f not in ours]
-	pending = dict(ours)
+	# fields another app or the site added after Customize Form froze the order
+	# are not in it; frappe would append them after everything, which puts them
+	# inside our Export tab, and one of them may be the very field our tab
+	# anchors to. Thread them in first, by their own anchors.
+	others = [
+		(f.fieldname, f.insert_after)
+		for f in frappe.get_all("Custom Field", filters={"dt": doctype},
+		                        fields=["fieldname", "insert_after"],
+		                        order_by="idx asc, creation asc")
+		if f.fieldname not in ours and f.fieldname not in order
+	]
 
-	# thread each field in after its anchor; an anchor that is itself one of ours
-	# only becomes available once that one is placed, so loop until stuck
-	placed = True
-	while pending and placed:
-		placed = False
-		for fieldname, anchor in list(pending.items()):
-			if anchor in rest:
-				rest.insert(rest.index(anchor) + 1, fieldname)
-				del pending[fieldname]
-				placed = True
-
-	rest += list(pending)   # an anchor that no longer exists -- park it at the end
+	rest = thread([f for f in order if f not in ours], others)
+	rest = thread(rest, list(ours.items()))
 
 	if rest != order:
 		frappe.db.set_value("Property Setter", name, "value", json.dumps(rest))
 		frappe.clear_cache(doctype=doctype)
+
+
+def thread(order, fields):
+	"""`order` with each (fieldname, insert_after) placed after its anchor.
+
+	A field can anchor to another one being placed, so it goes round until
+	nothing moves. A field whose anchor is nowhere in the form goes at the end,
+	and the fields chained after it follow it there in their own order -- not
+	parked one by one in whatever order the database returned them, which is
+	what scattered the Export tab across the end of the Quotation.
+	"""
+	order = list(order)
+	pending = dict(fields)
+	while pending:
+		placed = [f for f, anchor in pending.items() if anchor in order]
+		for fieldname in placed:
+			anchor = pending.pop(fieldname)
+			order.insert(order.index(anchor) + 1, fieldname)
+		if placed:
+			continue
+		# stuck: start a chain at the end from a field whose anchor is not
+		# itself waiting to be placed
+		head = next((f for f, anchor in pending.items() if anchor not in pending), None)
+		if head is None:  # anchors that only point at each other
+			order += list(pending)
+			break
+		del pending[head]
+		order.append(head)
+	return order
 
 
 def resync(doctype):
