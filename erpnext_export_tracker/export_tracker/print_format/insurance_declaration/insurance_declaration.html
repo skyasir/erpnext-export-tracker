@@ -1,3 +1,4 @@
+{%- set cs = doc.container_summary() -%}
 {%- set named_place = frappe.db.get_value("Sales Order", doc.sales_order, "named_place") if doc.sales_order else "" -%}
 {%- set s = frappe.get_doc("Export Tracker Settings") -%}
 {%- set company = frappe.get_doc("Company", doc.company) -%}
@@ -39,10 +40,10 @@
 			<td>{{ frappe.utils.fmt_money(si.grand_total if si else doc.invoice_amount, currency=cur, format="#,###.##") }}</td></tr>
 		<tr><td class="k">Description of Goods</td>
 			<td>{{ (si.custom_goods_description if si else "") or s.goods_description or "-" }}</td></tr>
-		<tr><td class="k">No. of Packages</td><td>{{ doc.no_of_packages or "-" }}</td></tr>
+		<tr><td class="k">No. of Packages</td><td>{{ cs.no_of_packages or "-" }}</td></tr>
 		<tr><td class="k">Gross Weight</td>
-			<td>{{ "%.3f" | format(doc.gross_weight or 0) }} KGS</td></tr>
-		<tr><td class="k">Container No(s)</td><td>{{ (doc.container_no or "-") | replace("\n", ", ") }}</td></tr>
+			<td>{{ "%.3f" | format(cs.gross_weight or 0) }} KGS</td></tr>
+		<tr><td class="k">Container No(s)</td><td>{{ (cs.container_no or "-") | replace("\n", ", ") }}</td></tr>
 		<tr><td class="k">Vessel / Flight</td><td>{{ doc.vessel_flight_no or "-" }}</td></tr>
 		<tr><td class="k">From / To</td>
 			<td>{{ doc.port_of_loading or "-" }} to {{ doc.port_of_discharge or "-" }}</td></tr>

@@ -729,12 +729,11 @@ authorisation letter.
 |---|---|
 | Container Loaded On | the loading date — it also fills **Documents Sent to CHA On** if that is blank |
 
-Container numbers, the shipping line seal, weights and packages go in the
+Container numbers, the shipping line seal, weights and packages go only in the
 **Containers** table on the *Documents* tab, one row per container, just above
-the pre-shipment checklist. The shipment's totals and container numbers are
-worked out from it. Only when the table is empty (an air or courier shipment)
-do **Container No(s)**, **Shipping Line Seal No**, the weights and the package
-count show on *Container & Dispatch* to be typed in.
+the pre-shipment checklist; the shipment's totals are worked out from it. An air
+or courier consignment gets one row with size **Other** for its packages and
+weights, and is not asked for container numbers or seals at loading.
 
 The customs seal goes under **E-Seal / RFID** (step 9.3). VGM and Form 13 are
 rows in the pre-shipment document list.
@@ -1249,7 +1248,7 @@ press the button, and the save repeats them if you do:
 | Freight Finalised | exactly one selected CHA / forwarder quote |
 | Dispatch Planned | Dispatch Planned On; **Form M No** where the destination profile requires it |
 | Customs Docs Prepared | **Shipment Type (FCL / LCL)**; every required pre-shipment document prepared, listed by name; the **inspection closed out** where the destination requires one |
-| Container Loaded | Container Loaded On, Container No(s), Shipping Line Seal No |
+| Container Loaded | Container Loaded On; for sea and road also every container numbered and the Shipping Line Seal No, both from the Containers table |
 | Shipped | Shipping Bill No, Shipping Bill Date, ETD; under an LC, LC received from the customer |
 | Post-Shipment Docs Prepared | every required post-shipment document; BL / AWB No; COO No when a type is set; Insurance Policy No when insured |
 | Docs Submitted | Signed by Management — only on the *Through Bank* and *Through Letter of Credit* routes |

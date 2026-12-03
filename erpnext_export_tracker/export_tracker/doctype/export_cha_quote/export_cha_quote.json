@@ -9,7 +9,6 @@
   "quote_date",
   "column_break_details",
   "currency",
-  "container_type",
   "containers_section",
   "container_size",
   "no_of_containers",
@@ -28,7 +27,6 @@
   "schedule_section",
   "vessel",
   "vessel_line",
-  "vessel_date",
   "atd",
   "ata",
   "column_break_schedule",
@@ -72,12 +70,6 @@
    "fieldtype": "Link",
    "label": "Currency",
    "options": "Currency"
-  },
-  {
-   "fieldname": "container_type",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Container Type (old)"
   },
   {
    "fieldname": "containers_section",
@@ -185,12 +177,6 @@
    "label": "Vessel Line"
   },
   {
-   "fieldname": "vessel_date",
-   "fieldtype": "Date",
-   "hidden": 1,
-   "label": "Vessel Date"
-  },
-  {
    "fieldname": "atd",
    "fieldtype": "Date",
    "label": "ATD (Actual Departure)"
@@ -287,7 +273,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-01 18:00:00.000000",
+ "modified": "2026-12-03 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export CHA Quote",

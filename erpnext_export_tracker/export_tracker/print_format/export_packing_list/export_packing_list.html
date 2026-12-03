@@ -1,3 +1,4 @@
+{%- set cs = doc.container_summary() -%}
 {%- set s = frappe.get_doc("Export Tracker Settings") -%}
 {%- set company = frappe.get_doc("Company", doc.company) -%}
 {%- set si = frappe.get_doc("Sales Invoice", doc.sales_invoice) if doc.sales_invoice else None -%}
@@ -150,14 +151,14 @@
 
 	<tr>
 		<td class="b ctr" colspan="3">TOTAL PACKAGES</td>
-		<td class="b ctr">{{ doc.no_of_packages or 0 }}</td>
+		<td class="b ctr">{{ cs.no_of_packages or 0 }}</td>
 		<td class="b ctr" colspan="2">Total Net Weight (in Kgs)</td>
-		<td class="b ctr" colspan="3">{{ "%.3f" | format(doc.net_weight or 0) }}</td>
+		<td class="b ctr" colspan="3">{{ "%.3f" | format(cs.net_weight or 0) }}</td>
 	</tr>
 
-	<tr><td class="b" colspan="9">TOTAL NET WEIGHT : {{ "%.3f" | format(doc.net_weight or 0) }} KGS</td></tr>
-	<tr><td class="b" colspan="9">TOTAL GROSS WEIGHT : {{ "%.3f" | format(doc.gross_weight or 0) }} KGS</td></tr>
-	<tr><td class="b" colspan="9">TOTAL PACKAGES : {{ doc.no_of_packages or 0 }} PACKAGES</td></tr>
+	<tr><td class="b" colspan="9">TOTAL NET WEIGHT : {{ "%.3f" | format(cs.net_weight or 0) }} KGS</td></tr>
+	<tr><td class="b" colspan="9">TOTAL GROSS WEIGHT : {{ "%.3f" | format(cs.gross_weight or 0) }} KGS</td></tr>
+	<tr><td class="b" colspan="9">TOTAL PACKAGES : {{ cs.no_of_packages or 0 }} PACKAGES</td></tr>
 
 	<!-- per-container summary, two across -->
 	{% for c in doc.containers %}

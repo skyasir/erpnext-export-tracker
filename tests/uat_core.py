@@ -207,12 +207,9 @@ expect_throw("blocked: container loaded without seals", ship.save)
 
 ship.reload()
 ship.loading_date = today()
-ship.container_no = "MSBU7434841"
-ship.no_of_containers = 3
-ship.shipping_line_seal_no = "SL-77120"
-ship.net_weight = 7060
-ship.gross_weight = 7080
-ship.no_of_packages = 426
+ship.append("containers", {"container_no": "MSBU7434841", "container_size": "40 HC",
+                           "line_seal_no": "SL-77120", "net_weight": 7060,
+                           "gross_weight": 7080, "no_of_packages": 426})
 ship.status = "Container Loaded"
 ship.save()
 check("container loaded passes with seals", ship.status == "Container Loaded")

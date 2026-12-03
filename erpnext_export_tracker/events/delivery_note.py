@@ -1,5 +1,5 @@
 import frappe
-from frappe.utils import flt
+
 
 
 def on_submit(doc, method=None):
@@ -23,10 +23,6 @@ def on_submit(doc, method=None):
 		updates["shipping_bill_no"] = doc.get("shipping_bill_number")
 		updates["shipping_bill_date"] = doc.get("shipping_bill_date")
 		updates["port_code"] = doc.get("port_code")
-
-	total_net = sum(flt(row.get("total_weight")) for row in doc.items)
-	if total_net and not shipment.net_weight:
-		updates["net_weight"] = total_net
 
 	shipment.db_set(updates, update_modified=False)
 

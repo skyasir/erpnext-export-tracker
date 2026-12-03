@@ -1,3 +1,4 @@
+{%- set cs = doc.container_summary() -%}
 {%- set named_place = frappe.db.get_value("Sales Order", doc.sales_order, "named_place") if doc.sales_order else "" -%}
 {%- set s = frappe.get_doc("Export Tracker Settings") -%}
 {%- set company = frappe.get_doc("Company", doc.company) -%}
@@ -46,7 +47,7 @@
 		<tr><td class="k">Bill of Lading No. &amp; Date</td>
 			<td>{{ doc.bl_no or "-" }}{% if doc.bl_date %} dated {{ frappe.utils.formatdate(doc.bl_date, "dd.MM.yyyy") }}{% endif %}</td></tr>
 		<tr><td class="k">Vessel / Flight</td><td>{{ doc.vessel_flight_no or "-" }}</td></tr>
-		<tr><td class="k">Container No(s)</td><td>{{ (doc.container_no or "-") | replace("\n", ", ") }}</td></tr>
+		<tr><td class="k">Container No(s)</td><td>{{ (cs.container_no or "-") | replace("\n", ", ") }}</td></tr>
 		<tr><td class="k">Port of Loading / Discharge</td>
 			<td>{{ doc.port_of_loading or "-" }} / {{ doc.port_of_discharge or "-" }}</td></tr>
 		<tr><td class="k">Date of Shipment (ETD)</td>

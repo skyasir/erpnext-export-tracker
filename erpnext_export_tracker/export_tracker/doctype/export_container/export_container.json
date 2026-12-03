@@ -38,6 +38,7 @@
   {
    "columns": 2,
    "default": "40 FEET",
+   "description": "Other for an air or courier consignment: one row for its packages and weights",
    "fieldname": "container_size",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -148,7 +149,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-01 18:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Container",

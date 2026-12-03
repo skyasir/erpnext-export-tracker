@@ -281,11 +281,13 @@ else:
 		"container_no": "TGHU4419087", "description": "Feeder trays and fittings",
 		"qty_per_bundle": 10, "no_of_packages": 198, "weight_per_package": 29.5})
 	ship.loading_date = today()
-	ship.shipping_line_seal_no = "SL-448210"
+	for c in ship.containers:
+		c.line_seal_no = c.line_seal_no or "SL-448210"
 	ship.status = "Container Loaded"
 	ship.save()
 	print("   containers: %s | %s pkgs | net %s" % (
-		ship.no_of_containers, ship.no_of_packages, ship.net_weight))
+		ship.container_summary().no_of_containers, ship.container_summary().no_of_packages,
+		ship.container_summary().net_weight))
 
 	# -- LC, shipping bill, e-seal, e-way bill
 	ship.lc_no = "LC/FBN/2026/00417"
@@ -596,9 +598,6 @@ if A:
 		ship.shipping_bill_attachment = attach(
 			"shipping-bill-%s.html" % ship.shipping_bill_no,
 			"<h1>Shipping Bill %s</h1><p>Demo copy.</p>" % ship.shipping_bill_no)
-	if not ship.bl_attachment:
-		ship.bl_attachment = attach("bl-%s.html" % ship.bl_no,
-			"<h1>Bill of Lading %s</h1><p>Demo copy.</p>" % ship.bl_no)
 	ship.save()
 	frappe.db.commit()
 

@@ -76,9 +76,6 @@
   "form_m_status",
   "form_m_attachment",
   "column_break_form_m",
-  "ba_no",
-  "ba_date",
-  "ba_attachment",
   "form_m_approved_on",
   "inspection_section",
   "inspection_scope",
@@ -92,7 +89,6 @@
   "inspection_status",
   "inspection_report_no",
   "inspection_report",
-  "inspection_client_approved",
   "coc_draft_confirmed_on",
   "column_break_inspection_2",
   "inspection_invoice_no",
@@ -173,20 +169,9 @@
   "vgm_cutoff",
   "doc_cutoff",
   "container_section",
-  "container_type",
-  "no_of_containers",
-  "container_no",
   "dispatch_plan_date",
   "column_break_container",
   "loading_date",
-  "customs_seal_no",
-  "shipping_line_seal_no",
-  "column_break_weights",
-  "net_weight",
-  "gross_weight",
-  "no_of_packages",
-  "vgm_submitted",
-  "form_13_received",
   "tab_documents",
   "containers_section",
   "containers",
@@ -196,18 +181,14 @@
   "pre_shipment_documents",
   "cha_section",
   "cha_docs_sent_on",
-  "cha_checklist_status",
   "cha_checklist",
   "column_break_cha",
-  "cha_checklist_approved_by",
   "cha_checklist_approved_on",
-  "cha_checklist_remarks",
   "customs_section",
   "shipping_bill_no",
   "shipping_bill_date",
   "column_break_customs",
   "port_code",
-  "examination_report",
   "shipping_bill_attachment",
   "eseal_section",
   "e_seal_no",
@@ -228,12 +209,6 @@
   "eway_attachment",
   "signatory_section",
   "signatory_name",
-  "signatory_designation",
-  "signatory_contact",
-  "column_break_signatory",
-  "customs_broker_name",
-  "customs_broker_designation",
-  "customs_broker_id_card",
   "customs_brokers_section",
   "customs_brokers",
   "tab_post_shipment",
@@ -251,13 +226,8 @@
   "bl_type",
   "bl_no",
   "bl_date",
-  "bl_attachment",
   "column_break_bl",
-  "draft_bl_received_on",
-  "draft_bl_sent_on",
   "bl_client_approved_on",
-  "bl_courier_no",
-  "bl_courier_date",
   "submission_section",
   "management_signed",
   "management_signed_by",
@@ -270,7 +240,6 @@
   "docs_emailed_on",
   "docs_emailed_to",
   "column_break_client_submission",
-  "client_acknowledged",
   "client_confirmation",
   "client_ack_date",
   "originals_section",
@@ -724,24 +693,6 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "ba_no",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "BA No"
-  },
-  {
-   "fieldname": "ba_date",
-   "fieldtype": "Date",
-   "hidden": 1,
-   "label": "BA Date"
-  },
-  {
-   "fieldname": "ba_attachment",
-   "fieldtype": "Attach",
-   "hidden": 1,
-   "label": "BA Copy"
-  },
-  {
    "fieldname": "form_m_approved_on",
    "fieldtype": "Date",
    "label": "Approval Date"
@@ -813,13 +764,6 @@
    "fieldname": "inspection_report",
    "fieldtype": "Attach",
    "label": "Inspection Report"
-  },
-  {
-   "default": "0",
-   "fieldname": "inspection_client_approved",
-   "fieldtype": "Check",
-   "hidden": 1,
-   "label": "Client Approved"
   },
   {
    "depends_on": "eval:doc.inspection_scope != 'Client Scope'",
@@ -1265,29 +1209,10 @@
   {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 2",
-   "description": "Dispatch planning and loading. Container numbers, seals, weights and packages come from the Containers table on the Documents tab once it has rows",
+   "description": "Dispatch planning and loading. Container numbers, seals, weights and packages are entered in the Containers table on the Documents tab",
    "fieldname": "container_section",
    "fieldtype": "Section Break",
    "label": "Container & Dispatch"
-  },
-  {
-   "fieldname": "container_type",
-   "fieldtype": "Select",
-   "hidden": 1,
-   "label": "Container Type",
-   "options": "\n20 GP\n40 GP\n40 HC\n20 OT\n40 OT\nLCL\nOther"
-  },
-  {
-   "fieldname": "no_of_containers",
-   "fieldtype": "Int",
-   "hidden": 1,
-   "label": "No of Containers"
-  },
-  {
-   "depends_on": "eval:!(doc.containers && doc.containers.length)",
-   "fieldname": "container_no",
-   "fieldtype": "Small Text",
-   "label": "Container No(s)"
   },
   {
    "fieldname": "dispatch_plan_date",
@@ -1302,57 +1227,6 @@
    "fieldname": "loading_date",
    "fieldtype": "Date",
    "label": "Container Loaded On"
-  },
-  {
-   "depends_on": "eval:!(doc.mode == 'Sea' && doc.shipment_type == 'LCL')",
-   "fieldname": "customs_seal_no",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Customs Seal No"
-  },
-  {
-   "depends_on": "eval:!(doc.mode == 'Sea' && doc.shipment_type == 'LCL') && !(doc.containers && doc.containers.length)",
-   "fieldname": "shipping_line_seal_no",
-   "fieldtype": "Data",
-   "label": "Shipping Line Seal No"
-  },
-  {
-   "fieldname": "column_break_weights",
-   "fieldtype": "Column Break"
-  },
-  {
-   "depends_on": "eval:!(doc.containers && doc.containers.length)",
-   "fieldname": "net_weight",
-   "fieldtype": "Float",
-   "label": "Total Net Weight (KGS)",
-   "precision": "3"
-  },
-  {
-   "depends_on": "eval:!(doc.containers && doc.containers.length)",
-   "fieldname": "gross_weight",
-   "fieldtype": "Float",
-   "label": "Total Gross Weight (KGS)",
-   "precision": "3"
-  },
-  {
-   "depends_on": "eval:!(doc.containers && doc.containers.length)",
-   "fieldname": "no_of_packages",
-   "fieldtype": "Int",
-   "label": "Total No of Packages"
-  },
-  {
-   "default": "0",
-   "fieldname": "vgm_submitted",
-   "fieldtype": "Check",
-   "hidden": 1,
-   "label": "VGM Submitted"
-  },
-  {
-   "default": "0",
-   "fieldname": "form_13_received",
-   "fieldtype": "Check",
-   "hidden": 1,
-   "label": "Form 13 Received from CHA"
   },
   {
    "fieldname": "tab_documents",
@@ -1411,14 +1285,6 @@
    "label": "Documents Sent to CHA On"
   },
   {
-   "default": "Not Sent",
-   "fieldname": "cha_checklist_status",
-   "fieldtype": "Select",
-   "hidden": 1,
-   "label": "Checklist Status",
-   "options": "\nNot Sent\nAwaiting Checklist\nUnder Review\nCorrections Sent\nApproved"
-  },
-  {
    "fieldname": "cha_checklist",
    "fieldtype": "Attach",
    "label": "Checklist Attachment"
@@ -1428,23 +1294,9 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "cha_checklist_approved_by",
-   "fieldtype": "Link",
-   "hidden": 1,
-   "label": "Checklist Approved By",
-   "options": "User",
-   "read_only": 1
-  },
-  {
    "fieldname": "cha_checklist_approved_on",
    "fieldtype": "Date",
    "label": "Checklist Approved On"
-  },
-  {
-   "fieldname": "cha_checklist_remarks",
-   "fieldtype": "Small Text",
-   "hidden": 1,
-   "label": "Checklist Remarks"
   },
   {
    "collapsible": 1,
@@ -1471,12 +1323,6 @@
    "fieldname": "port_code",
    "fieldtype": "Data",
    "label": "Port Code"
-  },
-  {
-   "fieldname": "examination_report",
-   "fieldtype": "Attach",
-   "hidden": 1,
-   "label": "Examination Report"
   },
   {
    "fieldname": "shipping_bill_attachment",
@@ -1582,41 +1428,6 @@
    "label": "Document Signatory"
   },
   {
-   "fieldname": "signatory_designation",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Signatory Designation"
-  },
-  {
-   "fieldname": "signatory_contact",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Signatory Mobile"
-  },
-  {
-   "fieldname": "column_break_signatory",
-   "fieldtype": "Column Break"
-  },
-  {
-   "description": "e.g. the CHA, or DHL Express (India) Pvt. Ltd. for air courier shipments",
-   "fieldname": "customs_broker_name",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Customs Broker / Courier"
-  },
-  {
-   "fieldname": "customs_broker_designation",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Broker Designation"
-  },
-  {
-   "fieldname": "customs_broker_id_card",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Broker ID Card Number"
-  },
-  {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 2",
    "description": "The agencies clearing this shipment -- the CHA and the forwarder are sometimes different",
@@ -1716,45 +1527,13 @@
    "label": "BL / AWB Date"
   },
   {
-   "fieldname": "bl_attachment",
-   "fieldtype": "Attach",
-   "hidden": 1,
-   "label": "BL Copy"
-  },
-  {
    "fieldname": "column_break_bl",
    "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "draft_bl_received_on",
-   "fieldtype": "Date",
-   "hidden": 1,
-   "label": "Draft BL Received On"
-  },
-  {
-   "fieldname": "draft_bl_sent_on",
-   "fieldtype": "Date",
-   "hidden": 1,
-   "label": "Draft BL Sent to Client On"
   },
   {
    "fieldname": "bl_client_approved_on",
    "fieldtype": "Date",
    "label": "Client Approved Draft BL On"
-  },
-  {
-   "depends_on": "eval:doc.bl_type=='Original BL'",
-   "fieldname": "bl_courier_no",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Courier No (Original BL)"
-  },
-  {
-   "depends_on": "eval:doc.bl_type=='Original BL'",
-   "fieldname": "bl_courier_date",
-   "fieldtype": "Date",
-   "hidden": 1,
-   "label": "Couriered On"
   },
   {
    "collapsible": 1,
@@ -1822,13 +1601,6 @@
   {
    "fieldname": "column_break_client_submission",
    "fieldtype": "Column Break"
-  },
-  {
-   "default": "0",
-   "fieldname": "client_acknowledged",
-   "fieldtype": "Check",
-   "hidden": 1,
-   "label": "Client Acknowledged"
   },
   {
    "fieldname": "client_confirmation",
@@ -2022,7 +1794,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 18:00:00.000000",
+ "modified": "2026-12-03 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Shipment",

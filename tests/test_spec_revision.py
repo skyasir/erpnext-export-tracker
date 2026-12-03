@@ -43,9 +43,9 @@ check("BL field renamed", meta.get_field("bl_no").label == "BL / AWB No / LR Num
 check("bank submission section only for bank / LC routes",
       "Direct through Client" in (meta.get_field("submission_section").depends_on or ""),
       meta.get_field("submission_section").depends_on)
-check("seals hide on a sea LCL",
-      "LCL" in (meta.get_field("shipping_line_seal_no").depends_on or ""),
-      meta.get_field("shipping_line_seal_no").depends_on)
+check("e-seals hide on a sea LCL",
+      "LCL" in (meta.get_field("eseal_section").depends_on or ""),
+      meta.get_field("eseal_section").depends_on)
 check("FOB value now on the invoice", frappe.db.has_column("Sales Invoice", "custom_fob_value"))
 
 q = frappe.get_meta("Export CHA Quote")
@@ -64,7 +64,6 @@ if not ship:
 	ship = frappe.db.get_value("Export Shipment", {"docstatus": ["<", 2]}, "name")
 doc = frappe.get_doc("Export Shipment", ship)
 doc.selected_cha = None
-doc.customs_broker_name = None
 doc.customs_brokers = []
 # a date the loading date did not fill in -- that one is not somebody forwarding
 doc.cha_docs_sent_on = add_days(doc.loading_date or today(), -1)

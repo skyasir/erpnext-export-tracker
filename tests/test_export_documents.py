@@ -106,11 +106,12 @@ ship.append("packing_items", {"container_no": "BEAU4073471", "description": "NES
 ship.save()
 
 print("\n=== container roll-up ===")
-check("container_no derived from the table", ship.container_no.count("\n") == 2, repr(ship.container_no))
-check("no_of_containers = 3", ship.no_of_containers == 3, ship.no_of_containers)
-check("packages summed = 1696", ship.no_of_packages == 1696, ship.no_of_packages)
-check("net weight summed = 73301.040", round(ship.net_weight, 3) == 73301.040, ship.net_weight)
-check("gross weight summed = 73331.040", round(ship.gross_weight, 3) == 73331.040, ship.gross_weight)
+cs = ship.container_summary()
+check("container numbers from the table", cs.container_no.count("\n") == 2, repr(cs.container_no))
+check("no_of_containers = 3", cs.no_of_containers == 3, cs.no_of_containers)
+check("packages summed = 1696", cs.no_of_packages == 1696, cs.no_of_packages)
+check("net weight summed = 73301.040", round(cs.net_weight, 3) == 73301.040, cs.net_weight)
+check("gross weight summed = 73331.040", round(cs.gross_weight, 3) == 73331.040, cs.gross_weight)
 
 print("\n=== packing line maths and package numbering ===")
 rows = ship.packing_items
@@ -247,9 +248,9 @@ air.buyer_address = "PO BOX 340, DUDU ESTATE\nPOSTAL CODES 207236 LILONGWE, MALA
 air.port_of_loading, air.port_of_discharge = "MUMBAI AIRPORT", "LILONGWE AIRPORT"
 air.final_destination, air.country_of_final_destination = "LILONGWE, MALAWI", "MALAWI"
 air.incoterm, air.terms_of_payment = "CFR", "100% ADVANCE"
-air.signatory_name, air.signatory_designation = "Vidya Rijal", "Client Relations"
-air.signatory_contact = "96579 66444"
-air.customs_broker_name = "DHL Express (India) Pvt. Ltd. ('DHL')"
+air.signatory_name = "Vidya Rijal"
+air.append("customs_brokers", {"broker_name": "DHL Express (India) Pvt. Ltd. ('DHL')",
+                               "role": "Courier"})
 air.append("packing_items", {"description": "NOSE CLIP", "qty_per_bundle": 5000,
                              "no_of_packages": 1, "weight_per_package": 3.900})
 air.save()

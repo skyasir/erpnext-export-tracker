@@ -35,23 +35,30 @@ def execute():
 	set_where("bl_type", "Seaway Bill of Lading (Telex BL)", "Seaway BL")
 
 	# the acknowledgement tick becomes a Yes on the confirmation
-	frappe.db.sql(
-		"""update `tabExport Shipment` set client_confirmation = 'Yes'
-		where client_acknowledged = 1 and ifnull(client_confirmation, '') = ''"""
-	)
+	if has("client_acknowledged"):
+		frappe.db.sql(
+			"""update `tabExport Shipment` set client_confirmation = 'Yes'
+			where client_acknowledged = 1 and ifnull(client_confirmation, '') = ''"""
+		)
 
 	for name in frappe.get_all(SHIPMENT, filters={"coo_type": CCVO_TYPE}, pluck="name"):
 		move_ccvo(name)
 
-	for name in frappe.get_all(
-		SHIPMENT, filters={"examination_report": ["is", "set"]}, pluck="name"
-	):
-		move_examination_report(name)
+	# these columns are no longer fields of the shipment; on a site that had
+	# them the data is still in the table, so it is read straight from there
+	if has("examination_report"):
+		for name, url in frappe.db.sql(
+			"""select name, examination_report from `tabExport Shipment`
+			where ifnull(examination_report, '') != ''"""
+		):
+			move_examination_report(name, url)
 
-	for row in frappe.get_all(
-		SHIPMENT, filters={"customs_broker_name": ["is", "set"]}, fields=["name", "customs_broker_name"]
-	):
-		move_broker(row.name, row.customs_broker_name)
+	if has("customs_broker_name"):
+		for name, broker in frappe.db.sql(
+			"""select name, customs_broker_name from `tabExport Shipment`
+			where ifnull(customs_broker_name, '') != ''"""
+		):
+			move_broker(name, broker)
 
 	if frappe.db.table_exists("Export Country Profile"):
 		frappe.db.sql(
@@ -74,6 +81,10 @@ def execute():
 		)
 
 	frappe.db.commit()
+
+
+def has(column):
+	return frappe.db.has_column(SHIPMENT, column)
 
 
 def set_where(fieldname, old, new):
@@ -123,7 +134,7 @@ def find_row(parent, parentfield, document_name):
 
 
 def move_ccvo(name):
-	"""6.2.1 -- the CCVO number, date and copy become the CCVO checklist row."""
+	"""The CCVO number, date and copy become the CCVO checklist row."""
 	coo = frappe.db.get_value(
 		SHIPMENT, name, ["coo_no", "coo_date", "coo_attachment"], as_dict=True
 	)
@@ -161,9 +172,8 @@ def move_ccvo(name):
 	)
 
 
-def move_examination_report(name):
-	"""5.3.1 -- the examination report is a pre-shipment checklist row."""
-	url = frappe.db.get_value(SHIPMENT, name, "examination_report")
+def move_examination_report(name, url):
+	"""The examination report is a pre-shipment checklist row."""
 	row = find_row(name, "pre_shipment_documents", EXAMINATION_REPORT)
 	if row:
 		if not row.attachment:
@@ -187,7 +197,7 @@ def move_examination_report(name):
 
 
 def move_broker(name, broker):
-	"""5.4.2 -- the single broker becomes the first row of the brokers table."""
+	"""The single broker becomes the first row of the brokers table."""
 	if frappe.db.exists(
 		"Export Customs Broker", {"parenttype": SHIPMENT, "parent": name}
 	):

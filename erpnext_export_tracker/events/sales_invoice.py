@@ -39,10 +39,6 @@ def on_submit(doc, method=None):
 		("custom_final_destination", "final_destination"),
 		("custom_country_of_origin", "country_of_origin"),
 		("custom_country_of_final_destination", "country_of_final_destination"),
-		("custom_container_no", "container_no"),
-		("custom_net_weight", "net_weight"),
-		("custom_gross_weight", "gross_weight"),
-		("custom_no_of_packages", "no_of_packages"),
 		("custom_terms_of_payment", "terms_of_payment"),
 		*field_pairs("custom_", "", parties=("notify",)),
 	):

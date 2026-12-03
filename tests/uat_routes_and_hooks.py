@@ -119,9 +119,8 @@ ship.shipment_type = "FCL"          # mandatory since the SOP revision
 ship.status = "Customs Docs Prepared"
 ship.save()
 ship.loading_date = today()
-ship.container_no = "TEST1234567"
-ship.customs_seal_no = "C1"
-ship.shipping_line_seal_no = "S1"
+ship.append("containers", {"container_no": "TEST1234567", "container_size": "40 HC",
+                           "line_seal_no": "S1"})
 ship.status = "Container Loaded"
 ship.save()
 # persist the shipping bill data FIRST, while still at Container Loaded, so an
