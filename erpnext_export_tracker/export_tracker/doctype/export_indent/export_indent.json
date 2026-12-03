@@ -149,7 +149,7 @@
    "read_only": 1
   },
   {
-   "description": "Technical details and aspects confirmed by the production department -- SOP G.a",
+   "description": "Technical details and aspects confirmed by the production department",
    "fieldname": "production_section",
    "fieldtype": "Section Break",
    "label": "Production Confirmation"

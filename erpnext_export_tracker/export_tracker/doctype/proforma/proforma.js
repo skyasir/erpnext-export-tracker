@@ -32,10 +32,22 @@ frappe.ui.form.on("Proforma", {
 		}
 	},
 
+	onload(frm) {
+		frm.__destination = frm.doc.destination_country;
+	},
+
+	// Final Destination and Country of Final Destination follow the destination
+	// country. Mirrors set_final_destination() in the
+	// controller: a blank, or the previous country's name, is replaced; a
+	// destination somebody narrowed to a city is left alone.
 	destination_country(frm) {
-		if (!frm.doc.country_of_final_destination && frm.doc.destination_country) {
-			frm.set_value("country_of_final_destination",
-				frm.doc.destination_country.toUpperCase());
+		const country = (frm.doc.destination_country || "").toUpperCase();
+		const previous = (frm.__destination || "").toUpperCase();
+		frm.__destination = frm.doc.destination_country;
+		if (!country) return;
+		for (const field of ["final_destination", "country_of_final_destination"]) {
+			const current = (frm.doc[field] || "").toUpperCase();
+			if (!current || current === previous) frm.set_value(field, country);
 		}
 	},
 });

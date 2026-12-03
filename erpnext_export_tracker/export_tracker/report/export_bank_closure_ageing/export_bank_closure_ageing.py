@@ -1,4 +1,4 @@
-"""SOP I -- where every shipment stands in the XAR -> bank -> EBRC chain."""
+"""Where every shipment stands in the XAR -> bank -> EBRC chain."""
 
 import frappe
 from frappe import _

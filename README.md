@@ -36,7 +36,7 @@ Sales Invoice EXP/### → the legal Export Invoice (own print format)
 | DocType | Purpose |
 |---|---|
 | **Export Shipment** | The spine. 13-state workflow, CHA comparison, document checklists, LC, bank closure, incentive. |
-| **Export Indent** | SOP G.a — replaces the Excel indent. Production confirms technical details, then management approves. |
+| **Export Indent** | Replaces the Excel indent. Production confirms technical details, then management approves. |
 | **Export Document Template** | Country/route-driven checklists. Nigeria pulls SONCAP + CCVO, Uganda SGS, Nepal/Bhutan LUT, Sri Lanka ISFTA. |
 | **Proforma** | The commercial offer, and the earlier document: a submitted proforma raises the Sales Order, which raises the shipment. A copy of the Sales Order in every respect -- same item table, same tax table, same totals -- with export as a checkbox rather than a purpose, so it serves domestic quotes too. |
 | **Export Country Profile** | Per-destination compliance rules — inspection agency, Form M / BA, inland haulage, COO type, extra documents. Nothing about a destination is hard-coded; add a profile and shipments to it pick the rules up. |
@@ -56,8 +56,8 @@ client-side event and would not hold on API writes):
 - customs docs stage requires every *required* pre-shipment document prepared
 - shipping requires a shipping bill number and date; under an LC it also requires
   the LC to be received, and blocks an ETD after the LC's last shipment date
-- document submission requires the **management signature** (SOP G.c.ii.2.f.v)
-- **bank closure cannot start until the invoice is fully paid** (SOP I)
+- document submission requires the **management signature**
+- **bank closure cannot start until the invoice is fully paid**
 - EBRC requires the XAR and the completed bank submission
 
 Each gate is declared once, in `requirements_for(state)`, and that same list
@@ -118,10 +118,10 @@ printed total always equals ERPNext's grand total.
 
 - **Export Shipment Status** — the board
 - **Pending Export Documents** — what's missing, by responsibility, against ETD
-- **Export Outstanding Payment Statement** — SOP G.h.2
+- **Export Outstanding Payment Statement** — payment reporting for management
 - **Export Bank Closure Ageing** — XAR/bank/EBRC stage plus the realisation clock
-- **Export Incentive Master Details** — the consultant handoff sheet (SOP J), exportable to Excel
-- **Export Quotation Follow-up** — SOP D/E
+- **Export Incentive Master Details** — the consultant handoff sheet, exportable to Excel
+- **Export Quotation Follow-up** — open export quotations and where the follow-up stands
 
 ## Export Control Tower
 

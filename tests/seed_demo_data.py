@@ -154,7 +154,7 @@ def add_quotes(ship):
 	for cha, fr, local, thc, doc, other, transit, free, vessel, offset in rows:
 		ship.append("cha_quotes", {
 			"cha": cha, "quote_date": today(), "currency": "USD",
-			"container_type": "1 x 40 HC", "freight_amount": fr, "local_charges": local,
+			"container_size": "40 HC", "no_of_containers": 1, "freight_amount": fr, "local_charges": local,
 			"thc": thc, "documentation_charges": doc, "other_charges": other,
 			"transit_days": transit, "free_days": free, "vessel": vessel,
 			"etd": add_days(today(), offset), "eta": add_days(today(), offset + transit),
@@ -228,8 +228,6 @@ else:
 	ship.form_m_date = add_days(today(), -20)
 	ship.form_m_status = "Approved"
 	ship.form_m_approved_on = add_days(today(), -14)
-	ship.ba_no = "BA/2026/00891"
-	ship.ba_date = add_days(today(), -12)
 	ship.dispatch_plan_date = add_days(today(), 3)
 	ship.status = "Dispatch Planned"
 	ship.save()
@@ -246,7 +244,9 @@ else:
 	ship.inspection_date = add_days(today(), -6)
 	ship.inspection_status = "Final Report"
 	ship.inspection_report_no = "SONCAP/2026/NG/4471"
-	ship.inspection_client_approved = 1
+	ship.inspection_scope = "Our Scope"
+	ship.product_certificate_confirmed_on = add_days(today(), -12)
+	ship.coc_draft_confirmed_on = add_days(today(), -5)
 	ship.inspection_invoice_no = "SGS-INV-8821"
 	ship.inspection_invoice_amount = 640
 	ship.inspection_payment_status = "Paid"
@@ -260,7 +260,9 @@ else:
 	ship.status = "Customs Docs Prepared"
 	ship.save()
 
-	# -- loading and sealing
+	# -- loading and sealing: the container booked on the freight quote is
+	# replaced by the two that actually went out
+	ship.set("containers", [])
 	for n, (cno, pkgs, net, gross) in enumerate((
 		("MSCU7734112", 214, 6120, 6310),
 		("TGHU4419087", 198, 5840, 6020),
@@ -279,10 +281,7 @@ else:
 		"container_no": "TGHU4419087", "description": "Feeder trays and fittings",
 		"qty_per_bundle": 10, "no_of_packages": 198, "weight_per_package": 29.5})
 	ship.loading_date = today()
-	ship.customs_seal_no = "CS-99111"
 	ship.shipping_line_seal_no = "SL-448210"
-	ship.vgm_submitted = 1
-	ship.form_13_received = 1
 	ship.status = "Container Loaded"
 	ship.save()
 	print("   containers: %s | %s pkgs | net %s" % (
@@ -303,9 +302,10 @@ else:
 	ship.lc_received_on = add_days(today(), -18)
 	ship.lc_expiry_date = add_days(today(), 45)
 	ship.lc_last_shipment_date = add_days(today(), 20)
+	# nothing reaches the CHA before the agencies clearing the shipment are named
+	ship.append("customs_brokers", {"broker_name": ship.selected_cha, "role": "CHA"})
 	ship.cha_docs_sent_on = add_days(today(), -2)
-	ship.cha_checklist_status = "Approved"
-	ship.cha_checklist_remarks = "HSN, value and container numbers verified."
+	ship.cha_checklist_approved_on = add_days(today(), -1)
 	ship.shipping_bill_no = "7741209"
 	ship.shipping_bill_date = today()
 	ship.port_code = "INNSA1"
@@ -327,15 +327,11 @@ else:
 	ship.save()
 
 	# -- post-shipment set
-	ship.coo_type = "CCVO (Nigeria)"
-	ship.coo_application_no = "CCVO/APP/2026/2214"
-	ship.coo_applied_on = today()
-	ship.coo_no = "CCVO/2026/NG/0912"
-	ship.coo_date = today()
-	ship.coo_payment_done = 1
+	# the CCVO is a post-shipment checklist row, not a COO type
+	for row in ship.post_shipment_documents:
+		if "CCVO" in row.document_name:
+			row.document_no = "CCVO/2026/NG/0912"
 	ship.bl_type = "Original BL"
-	ship.draft_bl_received_on = today()
-	ship.draft_bl_sent_on = today()
 	ship.bl_client_approved_on = today()
 	ship.bl_no = "MAEU574412907"
 	ship.bl_date = today()
@@ -355,7 +351,7 @@ else:
 	ship.submitted_to_bank = "Kotak Mahindra Bank, Nashik"
 	ship.docs_emailed_on = today()
 	ship.docs_emailed_to = "docs@royalagro.example"
-	ship.client_acknowledged = 1
+	ship.client_confirmation = "Yes"
 	ship.client_ack_date = today()
 	ship.originals_required = 1
 	ship.originals_address_confirmed = 1
@@ -513,7 +509,7 @@ else:
 	):
 		ship.append("cha_quotes", {
 			"cha": cha, "quote_date": today(), "currency": "USD",
-			"container_type": "1 x 40 HC", "freight_amount": fr, "local_charges": local,
+			"container_size": "40 HC", "no_of_containers": 1, "freight_amount": fr, "local_charges": local,
 			"thc": thc, "documentation_charges": doc, "other_charges": other,
 			"transit_days": transit, "free_days": free, "vessel": vessel,
 			"etd": add_days(today(), off), "eta": add_days(today(), off + transit)})

@@ -1,4 +1,4 @@
-"""SOP J -- the Master Details sheet handed to the export incentive consultant.
+"""The Master Details sheet handed to the export incentive consultant.
 
 Export this to Excel and send it; the columns are the ones the consultant asks
 for (shipping details, bank details, payment details).

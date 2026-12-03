@@ -3,6 +3,19 @@
 // the shipment is, what the next button is called, and exactly what is still
 // missing -- so nobody has to press an action to find out why it is refused.
 
+// every charge that makes up a quote's landed total; mirrors quote_total()
+const QUOTE_CHARGES = ["freight_amount", "local_charges", "thc", "documentation_charges",
+	"haulage_charges", "other_charges", "destination_charges", "special_country_charges"];
+
+// "2 x 40' HC Container" or "LCL 12.5 CBM / 3400 KGS"
+function containers_text(q) {
+	if (q.container_size === "LCL") {
+		return `LCL ${flt(q.lcl_cbm)} CBM / ${flt(q.lcl_weight)} KGS`;
+	}
+	if (q.container_size) return `${cint(q.no_of_containers) || 1} x ${q.container_size}`;
+	return q.container_type || "-";
+}
+
 frappe.ui.form.on("Export Shipment", {
 	refresh(frm) {
 		if (!frm.is_new()) {
@@ -38,6 +51,30 @@ frappe.ui.form.on("Export Shipment", {
 
 	destination_country(frm) {
 		render_country_note(frm);
+	},
+
+	// choosing a template is choosing its documents
+	document_template(frm) {
+		if (!frm.doc.document_template || frm.is_new()) return;
+		const started = (frm.doc.pre_shipment_documents || []).length
+			|| (frm.doc.post_shipment_documents || []).length;
+		if (!started) {
+			load_checklist(frm);
+			return;
+		}
+		frappe.confirm(
+			__("Replace both document lists with the documents of {0}?", [
+				frappe.utils.escape_html(frm.doc.document_template).bold(),
+			]),
+			() => load_checklist(frm, true)
+		);
+	},
+
+	// documents go to the CHA the day the container is loaded
+	loading_date(frm) {
+		if (frm.doc.loading_date && !frm.doc.cha_docs_sent_on) {
+			frm.set_value("cha_docs_sent_on", frm.doc.loading_date);
+		}
 	},
 });
 
@@ -93,7 +130,7 @@ function paint(frm, field, html) {
 }
 
 // ---------------------------------------------------------------------------
-// payments -- SOP section 12
+// payments
 // ---------------------------------------------------------------------------
 function fetch_payments(frm) {
 	frm.call({
@@ -188,7 +225,7 @@ function blank_state(msg) {
 }
 
 // ---------------------------------------------------------------------------
-// closure checklist -- SOP section 37
+// closure checklist
 // ---------------------------------------------------------------------------
 function closure_html(frm, d) {
 	const currency = frm.doc.currency === "INR" ? "INR" : __("foreign currency");
@@ -215,14 +252,14 @@ function render_country_note(frm) {
 		if (p.special_requirement) bits.push(frappe.utils.escape_html(p.special_requirement));
 		if (p.inspection_required)
 			bits.push(__("Inspection: {0}", [frappe.utils.escape_html(p.inspection_agency || "TBD")]));
-		if (p.form_m_required) bits.push(__("Form M and BA needed before dispatch."));
+		if (p.form_m_required) bits.push(__("Form M needed before dispatch."));
 		if (p.haulage_required) bits.push(__("Inland haulage after the discharge port."));
 		field.$wrapper.html(`${STYLE}<div class="et-note">${bits.join("<br>")}</div>`);
 	});
 }
 
 // ---------------------------------------------------------------------------
-// freight comparison -- SOP section 13
+// freight comparison
 // ---------------------------------------------------------------------------
 function compare_quotes(frm) {
 	const quotes = frm.doc.cha_quotes || [];
@@ -244,6 +281,8 @@ function compare_quotes(frm) {
 				<td class="text-right">${money(q.freight_amount, q.currency)}</td>
 				<td class="text-right">${money(flt(q.local_charges) + flt(q.thc), q.currency)}</td>
 				<td class="text-right">${money(flt(q.documentation_charges) + flt(q.haulage_charges) + flt(q.other_charges), q.currency)}</td>
+				<td class="text-right">${money(flt(q.destination_charges) + flt(q.special_country_charges), q.currency)}</td>
+				<td>${frappe.utils.escape_html(containers_text(q))}</td>
 				<td class="text-right"><b>${money(q.total_amount, q.currency)}</b></td>
 				<td class="text-right">${cint(q.transit_days) || "-"}</td>
 				<td class="text-right">${cint(q.free_days) || "-"}</td>
@@ -268,6 +307,8 @@ function compare_quotes(frm) {
 				<th class="text-right">${__("Freight")}</th>
 				<th class="text-right">${__("Local + THC")}</th>
 				<th class="text-right">${__("Doc + Haulage + Other")}</th>
+				<th class="text-right">${__("Destination + Special")}</th>
+				<th>${__("Containers")}</th>
 				<th class="text-right">${__("Landed Total")}</th>
 				<th class="text-right">${__("Transit")}</th>
 				<th class="text-right">${__("Free Days")}</th>
@@ -291,7 +332,7 @@ function compare_quotes(frm) {
 }
 
 // ---------------------------------------------------------------------------
-// weekly production update -- SOP section 12
+// weekly production update
 // ---------------------------------------------------------------------------
 function production_update(frm) {
 	const dialog = new frappe.ui.Dialog({
@@ -330,7 +371,7 @@ function production_update(frm) {
 }
 
 // ---------------------------------------------------------------------------
-// document pack -- SOP section 33
+// document pack
 // ---------------------------------------------------------------------------
 function document_pack(frm) {
 	frm.call({
@@ -372,7 +413,7 @@ frappe.ui.form.on("Export CHA Quote", {
 	},
 });
 
-["freight_amount", "local_charges", "thc", "documentation_charges", "haulage_charges", "other_charges"].forEach(
+QUOTE_CHARGES.forEach(
 	(fieldname) => {
 		frappe.ui.form.on("Export CHA Quote", {
 			[fieldname]: (frm, cdt, cdn) => recalc_quote(cdt, cdn),
@@ -382,8 +423,7 @@ frappe.ui.form.on("Export CHA Quote", {
 
 function recalc_quote(cdt, cdn) {
 	const row = locals[cdt][cdn];
-	const total = ["freight_amount", "local_charges", "thc", "documentation_charges",
-		"haulage_charges", "other_charges"].reduce((sum, f) => sum + flt(row[f]), 0);
+	const total = QUOTE_CHARGES.reduce((sum, f) => sum + flt(row[f]), 0);
 	frappe.model.set_value(cdt, cdn, "total_amount", total);
 }
 

@@ -158,9 +158,9 @@ for mode, kind, expected in (("Sea", "LCL", False), ("Sea", "FCL", True),
 	seal_probe.mode, seal_probe.shipment_type = mode, kind
 	check("seals_apply agrees with the form for %s %s" % (mode, kind),
 	      seal_probe.seals_apply() == expected
-	      and visible(seal_probe, "customs_seal_no") == expected,
+	      and visible(seal_probe, "shipping_line_seal_no") == expected,
 	      "seals_apply=%s visible=%s" % (seal_probe.seals_apply(),
-	                                     visible(seal_probe, "customs_seal_no")))
+	                                     visible(seal_probe, "shipping_line_seal_no")))
 
 print("\n=== the panel names the same action the workflow does ===")
 wf = frappe.get_doc("Workflow", "Export Shipment Process")

@@ -47,7 +47,7 @@ frappe.set_user("Administrator")
 CUSTOMER = pick("Customer", ["A1 Poultry Farm"],
 	{"disabled": 0})
 # this suite books a Delivery Note, so the item has to be a stock item -- the one
-# the SOP examples use stopped being one when the site reorganised its item master
+# the examples use stopped being one when the site reorganised its item master
 ITEM = pick("Item", ["SE-AO-FS-300011"],
 	{"is_stock_item": 1, "disabled": 0, "has_variants": 0, "is_sales_item": 1})
 COMPANY = "Supreme Equipments Pvt Ltd"
@@ -115,7 +115,7 @@ ship.status = "Dispatch Planned"
 ship.save()
 for row in ship.pre_shipment_documents:
 	row.prepared = 1
-ship.shipment_type = "FCL"          # mandatory from the SOP revision (section 21)
+ship.shipment_type = "FCL"          # mandatory since the SOP revision
 ship.status = "Customs Docs Prepared"
 ship.save()
 ship.loading_date = today()

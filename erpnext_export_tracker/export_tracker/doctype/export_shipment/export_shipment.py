@@ -49,6 +49,13 @@ NEXT_ACTION = {
 }
 
 ROUTE_DIRECT = "Direct through Client"
+
+# a part load: one container row with its volume, but no container of our own
+LCL = "LCL"
+
+# what the selected forwarder quote carries over to the shipment
+QUOTE_MIRROR = ["atd", "ata", "route", "transshipment_port", "destination_charges",
+                "special_country_charges"]
 ROUTE_BANK = "Through Bank"
 ROUTE_LC = "Through Letter of Credit"
 
@@ -76,6 +83,10 @@ class ExportShipment(Document):
 			copy_party(self, "consignee", "buyer")
 		self.sync_cha_quotes()
 		self.sync_containers()
+		self.sync_customs_brokers()
+		self.default_cha_sent_on()
+		self.sync_client_confirmation()
+		self.load_checklist_for_template()
 		self.number_packages()
 		self.roll_up_production()
 		self.roll_up_xar()
@@ -126,7 +137,7 @@ class ExportShipment(Document):
 			self.consignee_name = so.customer_name
 
 	def apply_country_profile(self):
-		"""Pull the destination's compliance rules -- SOP section 2C.
+		"""Pull the destination's compliance rules.
 
 		Only on a new shipment or when the destination actually changes. Turning
 		a compliance flag on retroactively would make an in-flight shipment
@@ -172,7 +183,7 @@ class ExportShipment(Document):
 			self.country_of_final_destination = self.destination_country.upper()
 
 	# ------------------------------------------------------------------
-	# freight comparison -- SOP section 13
+	# freight comparison
 	# ------------------------------------------------------------------
 	def sync_cha_quotes(self):
 		"""Total up each quote and mirror the selected one onto the parent."""
@@ -201,6 +212,23 @@ class ExportShipment(Document):
 			self.eta = self.eta or row.eta
 			if row.vessel and not self.vessel_flight_no:
 				self.vessel_flight_no = row.vessel
+			# the selected forwarder's row and the shipment carry the same actual
+			# dates and route; whichever side was edited in this save wins, and a
+			# blank never wipes a value
+			for field in QUOTE_MIRROR:
+				mine, theirs = self.get(field), row.get(field)
+				if mine and (self.has_value_changed(field) or not theirs):
+					row.set(field, mine)
+				elif theirs:
+					self.set(field, theirs)
+			# the booked size becomes the container rows, numbered at loading
+			if row.container_size and not self.containers:
+				if row.container_size == LCL:
+					self.append("containers", {"container_size": LCL, "cbm": row.lcl_cbm,
+					                           "gross_weight": row.lcl_weight})
+				else:
+					for _i in range(max(cint(row.no_of_containers), 1)):
+						self.append("containers", {"container_size": row.container_size})
 		else:
 			self.selected_cha = None
 			self.selected_freight_amount = 0
@@ -218,10 +246,15 @@ class ExportShipment(Document):
 			return
 
 		self.container_no = "\n".join(c.container_no for c in self.containers if c.container_no)
-		self.no_of_containers = len(self.containers)
+		self.no_of_containers = len([c for c in self.containers if c.container_size != LCL])
 		self.net_weight = sum(flt(c.net_weight) for c in self.containers)
 		self.gross_weight = sum(flt(c.gross_weight) for c in self.containers)
 		self.no_of_packages = sum(int(c.no_of_packages or 0) for c in self.containers)
+		# the line seal is recorded per container; the shipment field the gate and
+		# the prints read is hidden once the table holds them
+		seals = [c.line_seal_no for c in self.containers if c.line_seal_no]
+		if seals:
+			self.shipping_line_seal_no = ", ".join(seals)
 
 		known = {c.container_no for c in self.containers if c.container_no}
 		for row in self.packing_items:
@@ -230,6 +263,39 @@ class ExportShipment(Document):
 					_("Packing row {0} names container {1}, which is not in the Containers "
 					  "table.").format(row.idx, row.container_no)
 				)
+
+	def sync_customs_brokers(self):
+		"""Several agencies may clear one shipment, so they are a table now; the
+		first one is still copied to customs_broker_name, which the FEMA
+		declaration and the broker authorisation letter print."""
+		names = [r.broker_name for r in self.customs_brokers if r.broker_name]
+		if names:
+			self.customs_broker_name = names[0]
+
+	def default_cha_sent_on(self):
+		"""Documents go to the CHA when the container is loaded. Only fills a
+		blank; a date somebody typed stays."""
+		if self.loading_date and not self.cha_docs_sent_on:
+			self.cha_docs_sent_on = self.loading_date
+			self.flags.cha_sent_defaulted = True
+
+	def sync_client_confirmation(self):
+		"""client_acknowledged stays as the Yes of the Yes / No confirmation, so
+		reports that read it see the same answer. Older ticks were turned into a
+		Yes by the client_flow_changes patch."""
+		self.client_acknowledged = 1 if self.client_confirmation == "Yes" else 0
+		if not self.client_confirmation:
+			self.client_ack_date = None
+
+	def load_checklist_for_template(self):
+		"""Choosing a template is choosing its documents. The
+		lists fill themselves when they are still empty; a list somebody has
+		started on is only reloaded by the explicit button."""
+		if not self.document_template:
+			return
+		if self.pre_shipment_documents or self.post_shipment_documents:
+			return
+		self.load_document_checklist()
 
 	def number_packages(self):
 		"""Package numbers run consecutively across the whole packing list, in
@@ -248,7 +314,7 @@ class ExportShipment(Document):
 				row.package_to = None
 
 	# ------------------------------------------------------------------
-	# production readiness -- SOP section 12
+	# production readiness
 	# ------------------------------------------------------------------
 	def roll_up_production(self):
 		"""The newest weekly update is the shipment's production status, so the
@@ -289,7 +355,7 @@ class ExportShipment(Document):
 	@frappe.whitelist()
 	def fetch_payments(self):
 		"""Pull every submitted receipt booked against this shipment's order or
-		invoice into the payments table -- SOP section 12's Fetch Payments.
+		invoice into the payments table -- the Fetch Payments button.
 
 		Rows already listed are left alone, so pressing it twice adds nothing and
 		never overwrites an XAR somebody has typed. The row currency defaults to
@@ -391,15 +457,18 @@ class ExportShipment(Document):
 			self.management_signed_on = None
 
 	def validate_cha_details(self):
-		"""Nothing goes to the CHA until we know which CHA -- SOP section 1.
+		"""Nothing goes to the CHA until we know which CHA.
 
 		The trigger is the act of forwarding, not a workflow stage: the moment a
-		sent-on date or a checklist status past "Not Sent" is recorded, the CHA
-		and the broker who will file must already be named.
+		sent-on date is typed, or the checklist comes back, the CHA and the broker
+		who will file must already be named. A sent-on date the loading date
+		filled in is not somebody forwarding anything, so it does not count.
 		"""
-		forwarded = bool(self.cha_docs_sent_on) or self.cha_checklist_status not in (
-			None, "", "Not Sent",
+		typed_sent_on = bool(self.cha_docs_sent_on) and not (
+			self.flags.cha_sent_defaulted
+			or (self.loading_date and getdate(self.cha_docs_sent_on) == getdate(self.loading_date))
 		)
+		forwarded = typed_sent_on or bool(self.cha_checklist or self.cha_checklist_approved_on)
 		if not forwarded:
 			return
 
@@ -419,14 +488,20 @@ class ExportShipment(Document):
 			)
 
 	def stamp_cha_checklist(self):
-		"""Who approved the CHA checklist, and when -- SOP section 24."""
-		if self.cha_checklist_status == "Approved":
+		"""Who approved the CHA checklist, and when.
+
+		The desk enters the approval date itself now; the
+		status and the approver follow from it so reports that read them still
+		see an approved checklist.
+		"""
+		if self.cha_checklist_approved_on:
+			self.cha_checklist_status = "Approved"
 			if not self.cha_checklist_approved_by:
 				self.cha_checklist_approved_by = frappe.session.user
-				self.cha_checklist_approved_on = today()
 		else:
 			self.cha_checklist_approved_by = None
-			self.cha_checklist_approved_on = None
+			if self.cha_checklist_status == "Approved":
+				self.cha_checklist_status = "Awaiting Checklist" if self.cha_checklist else "Not Sent"
 
 	def stamp_stage_dates(self):
 		"""Dates that simply record "when did we do this" default to today the
@@ -449,6 +524,10 @@ class ExportShipment(Document):
 	def reached(self, state):
 		return self.state_index() >= STATE_ORDER.index(state)
 
+	def unnumbered_containers(self):
+		"""Rows planned by size whose number has not been entered yet."""
+		return [c for c in self.containers if c.container_size != LCL and not c.container_no]
+
 	def seals_apply(self):
 		"""Whether this consignment is sealed by us at all.
 
@@ -458,8 +537,8 @@ class ExportShipment(Document):
 		panel ends up blocking on two fields the form will not show and the "go"
 		link leads nowhere.
 
-		Mirrors the `depends_on` on customs_seal_no, shipping_line_seal_no and
-		the e-seal section; tests/test_form_guidance.py fails if they drift.
+		Mirrors the `depends_on` on shipping_line_seal_no and the e-seal
+		section; tests/test_form_guidance.py fails if they drift.
 		"""
 		return not (self.mode == "Sea" and self.shipment_type == "LCL")
 
@@ -508,7 +587,11 @@ class ExportShipment(Document):
 			out.append(R(_("Dispatch Planned On"), self.dispatch_plan_date, "dispatch_plan_date"))
 			if self.form_m_required:
 				out.append(R(_("Form M No"), self.form_m_no, "form_m_no"))
-				out.append(R(_("BA No"), self.ba_no, "ba_no"))
+				# the BA number is printed on the Form M, so the copy is what counts
+				out.append(
+					R(_("Form M copy attached"), self.form_m_attachment, "form_m_attachment",
+					  blocking=False)
+				)
 
 		elif state == "Customs Docs Prepared":
 			out.append(R(_("Shipment Type (FCL / LCL)"), self.shipment_type, "shipment_type"))
@@ -525,18 +608,28 @@ class ExportShipment(Document):
 						),
 					)
 				)
+				if self.inspection_scope != "Client Scope":
+					out += [
+						R(_("Product certificate draft confirmed by the client"),
+						  self.product_certificate_confirmed_on, "product_certificate_confirmed_on",
+						  blocking=False),
+						R(_("COC draft confirmed by the client"), self.coc_draft_confirmed_on,
+						  "coc_draft_confirmed_on", blocking=False),
+					]
 
 		elif state == "Container Loaded":
 			out += [
 				R(_("Container Loaded On"), self.loading_date, "loading_date"),
-				R(_("Container No(s)"), self.container_no, "containers"),
+				R(_("Container No(s)"), self.container_no and not self.unnumbered_containers(),
+				  "containers"),
 			]
+			# the customs seal is recorded under E-Seal now
 			if self.seals_apply():
-				out += [
-					R(_("Customs Seal No"), self.customs_seal_no, "customs_seal_no"),
+				out.append(
 					R(_("Shipping Line Seal No"), self.shipping_line_seal_no,
-					  "shipping_line_seal_no"),
-				]
+					  # entered per container once the Containers table has rows
+					  "containers" if self.containers else "shipping_line_seal_no")
+				)
 
 		elif state == "Shipped":
 			out += [
@@ -556,8 +649,8 @@ class ExportShipment(Document):
 			out.append(
 				R(
 					_("CHA checklist approved"),
-					self.cha_checklist_status == "Approved",
-					"cha_checklist_status",
+					self.cha_checklist_approved_on,
+					"cha_checklist_approved_on",
 					blocking=False,
 				)
 			)
@@ -566,6 +659,10 @@ class ExportShipment(Document):
 			out.append(R(_("E-Way Bill No"), self.eway_bill_no, "eway_bill_no", blocking=False))
 
 		elif state == "Post-Shipment Docs Prepared":
+			out.append(
+				R(_("ATD (actual departure)"), self.atd, "atd", blocking=False,
+				  hint=_("Enter the day the vessel actually sailed."))
+			)
 			out += self.document_requirements("Post-Shipment")
 			out.append(R(_("BL / AWB No"), self.bl_no, "bl_no"))
 			if self.coo_type and self.coo_type != "Not Applicable":
@@ -588,14 +685,17 @@ class ExportShipment(Document):
 			)
 
 		elif state == "Docs Submitted":
-			out.append(
-				R(
-					_("Signed by Management"),
-					self.management_signed,
-					"management_signed",
-					hint=_("Documents cannot leave the building unsigned."),
+			# the signed bank set only exists when the documents go through a bank;
+			# on the direct route they go to the client and on to bank closure
+			if self.payment_route != ROUTE_DIRECT:
+				out.append(
+					R(
+						_("Signed by Management"),
+						self.management_signed,
+						"management_signed",
+						hint=_("Documents cannot leave the building unsigned."),
+					)
 				)
-			)
 			if self.originals_required:
 				out.append(
 					R(
@@ -640,7 +740,7 @@ class ExportShipment(Document):
 		return out
 
 	def closure_requirements(self):
-		"""SOP section 37 -- the closure pack differs by invoice currency."""
+		"""The closure pack differs by invoice currency."""
 		R = requirement
 		if (self.currency or "").upper() == "INR":
 			return [
@@ -770,7 +870,7 @@ class ExportShipment(Document):
 				_("Inspection required ({0}).").format(profile.inspection_agency or _("agency TBD"))
 			)
 		if profile.form_m_required and "form m" not in written:
-			bits.append(_("Form M and BA number required before dispatch."))
+			bits.append(_("Form M required before dispatch."))
 		if profile.haulage_required and "haulage" not in written:
 			bits.append(_("Landlocked -- inland haulage after the discharge port."))
 
@@ -835,7 +935,7 @@ class ExportShipment(Document):
 		return {"template": template_name, "added": added}
 
 	# ------------------------------------------------------------------
-	# shipment document pack -- SOP section 33
+	# shipment document pack
 	# ------------------------------------------------------------------
 	@frappe.whitelist()
 	def build_document_pack(self):
@@ -920,7 +1020,7 @@ def requirement(label, ok, fieldname=None, hint=None, blocking=True):
 
 
 def quote_total(row):
-	"""Landed cost of one forwarder quote -- SOP section 13's comparison table."""
+	"""Landed cost of one forwarder quote, as the freight comparison adds it up."""
 	return sum(
 		flt(row.get(f))
 		for f in (
@@ -930,6 +1030,8 @@ def quote_total(row):
 			"documentation_charges",
 			"haulage_charges",
 			"other_charges",
+			"destination_charges",
+			"special_country_charges",
 		)
 	)
 
