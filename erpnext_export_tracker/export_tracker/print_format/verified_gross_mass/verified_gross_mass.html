@@ -38,10 +38,10 @@
 			<td>{{ s.iec_code or "" }}</td></tr>
 		<tr><td class="sr">3*</td>
 			<td>Name and designation of official of the shipper authorized to sign document</td>
-			<td>{{ txt(doc.signatory_name or s.declaration_signatory) }}{% if (doc.signatory_designation or s.declaration_designation) %}<br>{{ txt(doc.signatory_designation or s.declaration_designation) }}{% endif %}</td></tr>
+			<td>{{ txt(doc.signatory_name or s.declaration_signatory) }}{% if s.declaration_designation %}<br>{{ txt(s.declaration_designation) }}{% endif %}</td></tr>
 		<tr><td class="sr">4*</td>
 			<td>24 x 7 contact details of authorized official of shipper</td>
-			<td>{{ doc.signatory_contact or s.declaration_contact or "" }}</td></tr>
+			<td>{{ s.declaration_contact or "" }}</td></tr>
 		<tr><td class="sr">5*</td><td>Container No.</td>
 			<td class="cn">{{ c.container_no or "" }}</td></tr>
 		<tr><td class="sr">6*</td><td>Container Size (TEU/FEU/other)</td>

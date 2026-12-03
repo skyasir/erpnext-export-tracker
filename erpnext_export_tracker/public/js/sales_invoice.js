@@ -46,10 +46,7 @@ frappe.ui.form.on("Sales Invoice", {
 				custom_final_destination: shipment.final_destination,
 				custom_country_of_origin: shipment.country_of_origin,
 				custom_country_of_final_destination: shipment.country_of_final_destination,
-				custom_container_no: shipment.container_no,
-				custom_net_weight: shipment.net_weight,
-				custom_gross_weight: shipment.gross_weight,
-				custom_no_of_packages: shipment.no_of_packages,
+				...container_totals(shipment.containers || []),
 				custom_terms_of_payment: shipment.terms_of_payment,
 			});
 			for (const field of Object.keys(map)) {
@@ -66,3 +63,16 @@ frappe.ui.form.on("Sales Invoice", {
 		});
 	},
 });
+
+// The shipment's Containers table is the only record of its containers; the
+// invoice prints the numbers and totals, so they are added up from it here.
+// Mirrors ExportShipment.container_summary().
+function container_totals(rows) {
+	const numbers = rows.map((r) => r.container_no).filter(Boolean);
+	return {
+		custom_container_no: numbers.join("\n"),
+		custom_net_weight: rows.reduce((sum, r) => sum + flt(r.net_weight), 0),
+		custom_gross_weight: rows.reduce((sum, r) => sum + flt(r.gross_weight), 0),
+		custom_no_of_packages: rows.reduce((sum, r) => sum + cint(r.no_of_packages), 0),
+	};
+}

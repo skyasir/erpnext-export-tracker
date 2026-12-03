@@ -2,9 +2,9 @@
 {%- set company = frappe.get_doc("Company", doc.company) -%}
 {%- set si = frappe.get_doc("Sales Invoice", doc.sales_invoice) if doc.sales_invoice else None -%}
 {%- macro txt(v) -%}{{ (v or "") | replace("&", "&amp;") }}{%- endmacro -%}
-{%- set broker = doc.customs_broker_name or "our customs broker" -%}
+{%- set broker = ((doc.customs_brokers | map(attribute="broker_name") | select | first) if doc.customs_brokers else "") or "our customs broker" -%}
 {%- set signer = doc.signatory_name or s.declaration_signatory -%}
-{%- set signer_desig = doc.signatory_designation or s.declaration_designation -%}
+{%- set signer_desig = s.declaration_designation -%}
 {%- set dt = (si.posting_date if si else None) or doc.shipping_bill_date -%}
 
 <style>
@@ -71,7 +71,7 @@
 				<div class="ln">Name : {{ txt(signer) }}</div>
 				<div class="ln">Designation: {{ txt(signer_desig) }}</div>
 				<div class="ln">Date : {{ frappe.utils.formatdate(dt, "dd.MM.yyyy") if dt else "" }}</div>
-				<div class="ln">Mobile No: {{ doc.signatory_contact or s.declaration_contact or "" }}</div>
+				<div class="ln">Mobile No: {{ s.declaration_contact or "" }}</div>
 				<div class="ln">&nbsp;</div>
 				<div class="ln">Company Stamp</div>
 			</td>

@@ -13,7 +13,7 @@ function containers_text(q) {
 		return `LCL ${flt(q.lcl_cbm)} CBM / ${flt(q.lcl_weight)} KGS`;
 	}
 	if (q.container_size) return `${cint(q.no_of_containers) || 1} x ${q.container_size}`;
-	return q.container_type || "-";
+	return "-";
 }
 
 frappe.ui.form.on("Export Shipment", {

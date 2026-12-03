@@ -11,11 +11,16 @@ import frappe
 def execute():
 	if not frappe.db.has_column("Export Shipment", "shipment_type"):
 		return
+	# container_no and no_of_containers are no longer fields; only an old site
+	# that still has the columns can have shipments this patch was written for
+	if not (frappe.db.has_column("Export Shipment", "container_no")
+	        and frappe.db.has_column("Export Shipment", "no_of_containers")):
+		return
 
-	rows = frappe.get_all(
-		"Export Shipment",
-		filters={"shipment_type": ["is", "not set"]},
-		fields=["name", "mode", "container_no", "no_of_containers"],
+	rows = frappe.db.sql(
+		"""select name, mode, container_no, no_of_containers from `tabExport Shipment`
+		where ifnull(shipment_type, '') = ''""",
+		as_dict=True,
 	)
 	for row in rows:
 		if (row.mode or "").lower().startswith("air"):

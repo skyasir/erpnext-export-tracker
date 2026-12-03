@@ -83,16 +83,14 @@ class ExportShipment(Document):
 			copy_party(self, "consignee", "buyer")
 		self.sync_cha_quotes()
 		self.sync_containers()
-		self.sync_customs_brokers()
 		self.default_cha_sent_on()
-		self.sync_client_confirmation()
+		self.clear_client_ack_date()
 		self.load_checklist_for_template()
 		self.number_packages()
 		self.roll_up_production()
 		self.roll_up_xar()
 		self.update_payment_status()
 		self.stamp_management_signature()
-		self.stamp_cha_checklist()
 		self.validate_cha_details()
 		self.stage_index = self.state_index()
 		self.stamp_stage_dates()
@@ -239,22 +237,7 @@ class ExportShipment(Document):
 	# containers and packing -- one source of truth for four documents
 	# ------------------------------------------------------------------
 	def sync_containers(self):
-		"""The Containers table is the only place numbers, seals, weights and
-		packages are entered; the shipment's own fields are hidden copies of it,
-		kept so the prints, reports and the loading gate read one value. A
-		shipment without rows keeps whatever it held before the table took over."""
-		if not self.containers:
-			return
-
-		self.container_no = "\n".join(c.container_no for c in self.containers if c.container_no)
-		self.no_of_containers = len([c for c in self.containers
-		                             if c.container_size not in (LCL, "Other")])
-		self.net_weight = sum(flt(c.net_weight) for c in self.containers)
-		self.gross_weight = sum(flt(c.gross_weight) for c in self.containers)
-		self.no_of_packages = sum(int(c.no_of_packages or 0) for c in self.containers)
-		self.shipping_line_seal_no = ", ".join(c.line_seal_no for c in self.containers
-		                                       if c.line_seal_no)
-
+		"""Every packing line has to name a container that is in the table."""
 		known = {c.container_no for c in self.containers if c.container_no}
 		for row in self.packing_items:
 			if row.container_no and row.container_no not in known:
@@ -263,13 +246,23 @@ class ExportShipment(Document):
 					  "table.").format(row.idx, row.container_no)
 				)
 
-	def sync_customs_brokers(self):
-		"""Several agencies may clear one shipment, so they are a table now; the
-		first one is still copied to customs_broker_name, which the FEMA
-		declaration and the broker authorisation letter print."""
-		names = [r.broker_name for r in self.customs_brokers if r.broker_name]
-		if names:
-			self.customs_broker_name = names[0]
+	def container_summary(self):
+		"""Numbers, seals, weights and packages added up from the Containers table.
+
+		The table is the only place they are entered. The prints, the Sales
+		Invoice and the loading gate all read this, so they can never disagree.
+		"""
+		rows = self.get("containers") or []
+		numbers = [c.container_no for c in rows if c.container_no]
+		return frappe._dict(
+			numbers=numbers,
+			container_no="\n".join(numbers),
+			line_seals=", ".join(c.line_seal_no for c in rows if c.line_seal_no),
+			no_of_containers=len([c for c in rows if c.container_size not in (LCL, "Other")]),
+			net_weight=sum(flt(c.net_weight) for c in rows),
+			gross_weight=sum(flt(c.gross_weight) for c in rows),
+			no_of_packages=sum(cint(c.no_of_packages) for c in rows),
+		)
 
 	def default_cha_sent_on(self):
 		"""Documents go to the CHA when the container is loaded. Only fills a
@@ -278,11 +271,8 @@ class ExportShipment(Document):
 			self.cha_docs_sent_on = self.loading_date
 			self.flags.cha_sent_defaulted = True
 
-	def sync_client_confirmation(self):
-		"""client_acknowledged stays as the Yes of the Yes / No confirmation, so
-		reports that read it see the same answer. Older ticks were turned into a
-		Yes by the client_flow_changes patch."""
-		self.client_acknowledged = 1 if self.client_confirmation == "Yes" else 0
+	def clear_client_ack_date(self):
+		"""The confirmation date belongs to an answer; no answer, no date."""
 		if not self.client_confirmation:
 			self.client_ack_date = None
 
@@ -475,7 +465,8 @@ class ExportShipment(Document):
 			label
 			for label, value in (
 				(_("Selected CHA"), self.selected_cha),
-				(_("Customs Broker / Courier"), self.customs_broker_name),
+				(_("Customs Broker / Customs"),
+				 any(r.broker_name for r in self.customs_brokers)),
 			)
 			if not value
 		]
@@ -485,22 +476,6 @@ class ExportShipment(Document):
 				  "Missing: {0}").format(", ".join(missing)),
 				title=_("CHA details required"),
 			)
-
-	def stamp_cha_checklist(self):
-		"""Who approved the CHA checklist, and when.
-
-		The desk enters the approval date itself now; the
-		status and the approver follow from it so reports that read them still
-		see an approved checklist.
-		"""
-		if self.cha_checklist_approved_on:
-			self.cha_checklist_status = "Approved"
-			if not self.cha_checklist_approved_by:
-				self.cha_checklist_approved_by = frappe.session.user
-		else:
-			self.cha_checklist_approved_by = None
-			if self.cha_checklist_status == "Approved":
-				self.cha_checklist_status = "Awaiting Checklist" if self.cha_checklist else "Not Sent"
 
 	def stamp_stage_dates(self):
 		"""Dates that simply record "when did we do this" default to today the
@@ -538,8 +513,7 @@ class ExportShipment(Document):
 		panel ends up blocking on two fields the form will not show and the "go"
 		link leads nowhere.
 
-		Mirrors the `depends_on` on shipping_line_seal_no and the e-seal
-		section; tests/test_form_guidance.py fails if they drift.
+		Mirrors the `depends_on` on the e-seal section; tests/test_form_guidance.py fails if they drift.
 		"""
 		return not (self.mode == "Sea" and self.shipment_type == "LCL")
 
@@ -623,15 +597,22 @@ class ExportShipment(Document):
 			# numbers and seals live on the Containers table rows; an air or
 			# courier consignment has neither
 			if self.mode != "Air":
-				out.append(
-					R(_("Container No(s)"), self.container_no and not self.unnumbered_containers(),
-					  "containers")
-				)
-				# the customs seal is recorded under E-Seal
-				if self.seals_apply():
+				boxes = [c for c in self.containers if c.container_size not in (LCL, "Other")]
+				# a part load rides in the line's container, not one of ours
+				if self.shipment_type != "LCL" or boxes:
 					out.append(
-						R(_("Shipping Line Seal No"), self.shipping_line_seal_no, "containers")
+						R(_("Container No(s)"), bool(boxes) and not self.unnumbered_containers(),
+						  "containers",
+						  hint=_("One row per container in the Containers table, each numbered."))
 					)
+				# the customs seal is recorded under E-Seal; the line seal per container
+				if self.seals_apply():
+					out += [
+						R(_("Shipping Line Seal No"), any(c.line_seal_no for c in boxes), "containers"),
+						# shipments that had one seal for the whole load keep saving
+						R(_("Shipping Line Seal No on every container"),
+						  boxes and all(c.line_seal_no for c in boxes), "containers", blocking=False),
+					]
 
 		elif state == "Shipped":
 			out += [
@@ -954,14 +935,12 @@ class ExportShipment(Document):
 
 		for label, url in (
 			("Shipping Bill", self.shipping_bill_attachment),
-			("Examination Report", self.examination_report),
-			("Bill of Lading", self.bl_attachment),
+
 			("Certificate of Origin", self.coo_attachment),
 			("E-Way Bill", self.eway_attachment),
 			("E-Seal Confirmation", self.e_seal_attachment),
 			("Inspection Report", self.inspection_report),
 			("Form M", self.form_m_attachment),
-			("BA", self.ba_attachment),
 			("CHA Checklist", self.cha_checklist),
 			("EBRC", self.ebrc_attachment),
 		):

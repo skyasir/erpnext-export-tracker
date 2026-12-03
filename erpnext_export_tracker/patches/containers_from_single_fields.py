@@ -1,9 +1,9 @@
 """Move container details typed on the shipment into the Containers table.
 
-The shipment's container number, line seal, weights and package count are now
-hidden copies of the Containers table. A shipment that only ever had them typed
-on the shipment would show nothing, so each one gets rows built from what it
-holds: one row per container number, with the seal, weights and packages on
+The shipment's own container number, line seal, weights and package count
+fields are gone; the Containers table is the only record. A shipment that only
+had them typed on the shipment would show nothing, so each one gets rows built
+from what its old columns hold: one row per container number, with the seal, weights and packages on
 the first row so the totals stay the same.
 """
 
@@ -11,10 +11,15 @@ import frappe
 from frappe.utils import cint, flt
 
 SHIPMENT = "Export Shipment"
+COLUMNS = ("container_no", "shipping_line_seal_no", "net_weight", "gross_weight", "no_of_packages")
 
 
 def execute():
 	if not frappe.db.table_exists("Export Container"):
+		return
+	# the columns are no longer fields of the shipment; a site that never had
+	# them has nothing to move
+	if not all(frappe.db.has_column(SHIPMENT, c) for c in COLUMNS):
 		return
 
 	rows = frappe.db.sql(

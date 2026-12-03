@@ -42,10 +42,19 @@ try:
 	print("\n=== the form asks for what the client listed ===")
 	for field in ("ba_no", "ba_date", "ba_attachment", "examination_report", "vgm_submitted",
 	              "form_13_received", "customs_seal_no", "draft_bl_received_on", "draft_bl_sent_on",
-	              "signatory_designation", "signatory_contact", "customs_broker_designation",
+	              "bl_attachment", "bl_courier_no", "bl_courier_date", "signatory_designation",
+	              "signatory_contact", "customs_broker_name", "customs_broker_designation",
 	              "customs_broker_id_card", "inspection_client_approved", "cha_checklist_status",
-	              "client_acknowledged", "container_type"):
-		check("%s is hidden" % field, meta.get_field(field).hidden)
+	              "cha_checklist_approved_by", "cha_checklist_remarks", "client_acknowledged",
+	              "container_type", "container_no", "shipping_line_seal_no", "net_weight",
+	              "gross_weight", "no_of_packages", "no_of_containers"):
+		check("%s is removed from the shipment" % field, not meta.get_field(field))
+	check("no field is hidden apart from the system ones",
+	      [df.fieldname for df in meta.fields if df.hidden and df.fieldtype not in
+	       ("Section Break", "Column Break", "Tab Break")]
+	      == ["naming_series", "stage_index", "company_currency"],
+	      [df.fieldname for df in meta.fields if df.hidden and df.fieldtype not in
+	       ("Section Break", "Column Break", "Tab Break")])
 	for field in ("atd", "ata", "inspection_scope", "product_certificate_confirmed_on",
 	              "coc_draft_confirmed_on", "customs_brokers",
 	              "client_confirmation"):
@@ -64,14 +73,10 @@ try:
 	for field in ("atd", "ata", "route", "transshipment_port", "destination_charges",
 	              "special_country_charges", "container_size", "no_of_containers", "lcl_cbm"):
 		check("the forwarder quote carries %s" % field, bool(quote_meta.get_field(field)))
-	for field in ("container_no", "net_weight", "gross_weight", "no_of_packages",
-	              "shipping_line_seal_no"):
-		check("%s is only a hidden copy of the Containers table" % field,
-		      meta.get_field(field).hidden and meta.get_field(field).read_only)
-	check("the old free-text quote container type is kept, hidden",
-	      quote_meta.get_field("container_type").hidden)
+	check("the old free-text quote container type is removed",
+	      not quote_meta.get_field("container_type"))
 	check("the quote's vessel date is replaced by ATD / ATA",
-	      quote_meta.get_field("vessel_date").hidden)
+	      not quote_meta.get_field("vessel_date"))
 
 	# ------------------------------------------------------------ behaviour
 	print("\n=== a shipment through the changed steps ===")
@@ -102,7 +107,8 @@ try:
 	check("the quote's booking becomes one unnumbered container row each",
 	      [(r.container_size, r.container_no) for r in ship.containers] == [("40 HC", None)] * 2,
 	      [(r.container_size, r.container_no) for r in ship.containers])
-	check("two planned containers count as two", ship.no_of_containers == 2, ship.no_of_containers)
+	check("two planned containers count as two", ship.container_summary().no_of_containers == 2,
+	      ship.container_summary().no_of_containers)
 	ship.loading_date = today()
 	check("loading waits until every planned container is numbered",
 	      not [r for r in ship.requirements_for("Container Loaded")
@@ -129,11 +135,11 @@ try:
 	                           "net_weight": 500, "gross_weight": 560, "no_of_packages": 5})
 	ship.append("containers", {"container_size": "LCL", "cbm": 4.5, "gross_weight": 900})
 	ship.save()
-	check("the Containers table fills the hidden totals",
-	      ship.net_weight == 1500 and ship.no_of_packages == 15 and ship.no_of_containers == 2,  # LCL row not counted
-	      (ship.net_weight, ship.no_of_packages, ship.no_of_containers))
-	check("the line seals come from the container rows", ship.shipping_line_seal_no == "LS-1, LS-2",
-	      ship.shipping_line_seal_no)
+	cs = ship.container_summary()
+	check("totals are added up from the Containers table (the LCL row is not a container)",
+	      cs.net_weight == 1500 and cs.no_of_packages == 15 and cs.no_of_containers == 2,
+	      (cs.net_weight, cs.no_of_packages, cs.no_of_containers))
+	check("the line seals come from the container rows", cs.line_seals == "LS-1, LS-2", cs.line_seals)
 	ship.mode = "Air"
 	check("an air consignment is not asked for container numbers or seals",
 	      [r["label"] for r in ship.requirements_for("Container Loaded")] == ["Container Loaded On"])
@@ -145,24 +151,24 @@ try:
 	ship.append("customs_brokers", {"broker_name": "Second Forwarding Agency", "role": "Forwarder"})
 	ship.loading_date = today()
 	ship.save()
-	check("the first broker is still what the declarations print",
-	      ship.customs_broker_name == "First Clearing Agency", ship.customs_broker_name)
+	fema = frappe.get_print(SHIPMENT, ship.name, print_format="FEMA Declaration", doc=ship)
+	check("the declarations print the first broker", "First Clearing Agency" in fema)
 	check("documents sent to the CHA default to the loading date",
 	      str(ship.cha_docs_sent_on) == today(), ship.cha_docs_sent_on)
 
 	ship.cha_checklist_approved_on = today()
 	ship.save()
-	check("an approval date marks the checklist approved",
-	      ship.cha_checklist_status == "Approved" and ship.cha_checklist_approved_by)
+	check("an approval date is what marks the checklist approved",
+	      [r["ok"] for r in ship.requirements_for("Shipped") if r["fieldname"] == "cha_checklist_approved_on"]
+	      == [True])
 
 	ship.client_confirmation = "Yes"
 	ship.client_ack_date = today()
 	ship.save()
-	check("Yes on the confirmation keeps the old acknowledgement tick", ship.client_acknowledged == 1)
+	check("the confirmation keeps its date", str(ship.client_ack_date) == today())
 	ship.client_confirmation = ""
 	ship.save()
-	check("clearing the confirmation clears its date",
-	      not ship.client_ack_date and not ship.client_acknowledged)
+	check("clearing the confirmation clears its date", not ship.client_ack_date)
 
 	template = frappe.db.get_value("Export Document Template", {"disabled": 0}, "name")
 	ship.pre_shipment_documents = []
@@ -211,12 +217,17 @@ try:
 		"inspection_status": "Client Approved",
 		"bl_type": "Seaway Bill of Lading (Telex BL)",
 		"coo_type": "CCVO (Nigeria)", "coo_no": "CCVO/TEST/1", "coo_date": today(),
-		"examination_report": "/private/files/test-exam.pdf",
-		"client_acknowledged": 1, "client_confirmation": None,
+		"client_confirmation": None,
 	}, update_modified=False)
-	frappe.db.delete("Export Customs Broker", {"parent": ship.name})
-	frappe.db.set_value(SHIPMENT, ship.name, "customs_broker_name", "Legacy Broker",
-	                    update_modified=False)
+	# removed fields: their columns remain on a site that had them, and the
+	# patch reads them straight from the table
+	legacy = all(frappe.db.has_column(SHIPMENT, c) for c in
+	             ("examination_report", "client_acknowledged", "customs_broker_name"))
+	if legacy:
+		frappe.db.delete("Export Customs Broker", {"parent": ship.name})
+		frappe.db.sql("""update `tabExport Shipment` set examination_report = %s,
+			client_acknowledged = 1, customs_broker_name = 'Legacy Broker' where name = %s""",
+			("/private/files/test-exam.pdf", ship.name))
 
 	from erpnext_export_tracker.patches import client_flow_changes
 
@@ -234,12 +245,15 @@ try:
 	check("a CCVO COO becomes one CCVO checklist row",
 	      len(ccvo_rows()) == 1 and ccvo_rows()[0].document_no == "CCVO/TEST/1", len(ccvo_rows()))
 	check("and the COO type is cleared", after.coo_type == "Not Applicable" and not after.coo_no)
-	exam = [r for r in after.pre_shipment_documents if r.document_name == "Examination Report"]
-	check("the examination report lands on its checklist row",
-	      len(exam) == 1 and exam[0].attachment == "/private/files/test-exam.pdf", len(exam))
-	check("the acknowledgement tick becomes a Yes", after.client_confirmation == "Yes")
-	check("the single broker becomes the brokers table",
-	      [b.broker_name for b in after.customs_brokers] == ["Legacy Broker"])
+	if legacy:
+		exam = [r for r in after.pre_shipment_documents if r.document_name == "Examination Report"]
+		check("the examination report lands on its checklist row",
+		      len(exam) == 1 and exam[0].attachment == "/private/files/test-exam.pdf", len(exam))
+		check("the acknowledgement tick becomes a Yes", after.client_confirmation == "Yes")
+		check("the single broker becomes the brokers table",
+		      [b.broker_name for b in after.customs_brokers] == ["Legacy Broker"])
+	else:
+		check("old columns: none on this site, nothing to carry over", True)
 	after.save()
 	check("the carried-over shipment saves", True)
 
