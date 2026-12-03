@@ -239,22 +239,21 @@ class ExportShipment(Document):
 	# containers and packing -- one source of truth for four documents
 	# ------------------------------------------------------------------
 	def sync_containers(self):
-		"""The containers table is authoritative once it has rows; the older
-		single container_no field and the weight totals become derived from it,
-		so the invoice print and the loading gate keep working unchanged."""
+		"""The Containers table is the only place numbers, seals, weights and
+		packages are entered; the shipment's own fields are hidden copies of it,
+		kept so the prints, reports and the loading gate read one value. A
+		shipment without rows keeps whatever it held before the table took over."""
 		if not self.containers:
 			return
 
 		self.container_no = "\n".join(c.container_no for c in self.containers if c.container_no)
-		self.no_of_containers = len([c for c in self.containers if c.container_size != LCL])
+		self.no_of_containers = len([c for c in self.containers
+		                             if c.container_size not in (LCL, "Other")])
 		self.net_weight = sum(flt(c.net_weight) for c in self.containers)
 		self.gross_weight = sum(flt(c.gross_weight) for c in self.containers)
 		self.no_of_packages = sum(int(c.no_of_packages or 0) for c in self.containers)
-		# the line seal is recorded per container; the shipment field the gate and
-		# the prints read is hidden once the table holds them
-		seals = [c.line_seal_no for c in self.containers if c.line_seal_no]
-		if seals:
-			self.shipping_line_seal_no = ", ".join(seals)
+		self.shipping_line_seal_no = ", ".join(c.line_seal_no for c in self.containers
+		                                       if c.line_seal_no)
 
 		known = {c.container_no for c in self.containers if c.container_no}
 		for row in self.packing_items:
@@ -525,8 +524,10 @@ class ExportShipment(Document):
 		return self.state_index() >= STATE_ORDER.index(state)
 
 	def unnumbered_containers(self):
-		"""Rows planned by size whose number has not been entered yet."""
-		return [c for c in self.containers if c.container_size != LCL and not c.container_no]
+		"""Rows planned by size whose number has not been entered yet. A part
+		load or an air consignment ("Other") has no container of its own."""
+		return [c for c in self.containers
+		        if c.container_size not in (LCL, "Other") and not c.container_no]
 
 	def seals_apply(self):
 		"""Whether this consignment is sealed by us at all.
@@ -618,18 +619,19 @@ class ExportShipment(Document):
 					]
 
 		elif state == "Container Loaded":
-			out += [
-				R(_("Container Loaded On"), self.loading_date, "loading_date"),
-				R(_("Container No(s)"), self.container_no and not self.unnumbered_containers(),
-				  "containers"),
-			]
-			# the customs seal is recorded under E-Seal now
-			if self.seals_apply():
+			out.append(R(_("Container Loaded On"), self.loading_date, "loading_date"))
+			# numbers and seals live on the Containers table rows; an air or
+			# courier consignment has neither
+			if self.mode != "Air":
 				out.append(
-					R(_("Shipping Line Seal No"), self.shipping_line_seal_no,
-					  # entered per container once the Containers table has rows
-					  "containers" if self.containers else "shipping_line_seal_no")
+					R(_("Container No(s)"), self.container_no and not self.unnumbered_containers(),
+					  "containers")
 				)
+				# the customs seal is recorded under E-Seal
+				if self.seals_apply():
+					out.append(
+						R(_("Shipping Line Seal No"), self.shipping_line_seal_no, "containers")
+					)
 
 		elif state == "Shipped":
 			out += [

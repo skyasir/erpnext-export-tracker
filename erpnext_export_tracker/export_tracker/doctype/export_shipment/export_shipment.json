@@ -181,7 +181,6 @@
   "loading_date",
   "customs_seal_no",
   "shipping_line_seal_no",
-  "column_break_weights",
   "net_weight",
   "gross_weight",
   "no_of_packages",
@@ -1265,7 +1264,7 @@
   {
    "collapsible": 1,
    "collapsible_depends_on": "eval:doc.stage_index >= 2",
-   "description": "Dispatch planning and loading. Container numbers, seals, weights and packages come from the Containers table on the Documents tab once it has rows",
+   "description": "Dispatch planning and loading. Container numbers, seals, weights and packages are entered in the Containers table on the Documents tab",
    "fieldname": "container_section",
    "fieldtype": "Section Break",
    "label": "Container & Dispatch"
@@ -1284,10 +1283,11 @@
    "label": "No of Containers"
   },
   {
-   "depends_on": "eval:!(doc.containers && doc.containers.length)",
    "fieldname": "container_no",
    "fieldtype": "Small Text",
-   "label": "Container No(s)"
+   "hidden": 1,
+   "label": "Container No(s)",
+   "read_only": 1
   },
   {
    "fieldname": "dispatch_plan_date",
@@ -1311,34 +1311,35 @@
    "label": "Customs Seal No"
   },
   {
-   "depends_on": "eval:!(doc.mode == 'Sea' && doc.shipment_type == 'LCL') && !(doc.containers && doc.containers.length)",
+   "depends_on": "eval:!(doc.mode == 'Sea' && doc.shipment_type == 'LCL')",
    "fieldname": "shipping_line_seal_no",
    "fieldtype": "Data",
-   "label": "Shipping Line Seal No"
+   "hidden": 1,
+   "label": "Shipping Line Seal No",
+   "read_only": 1
   },
   {
-   "fieldname": "column_break_weights",
-   "fieldtype": "Column Break"
-  },
-  {
-   "depends_on": "eval:!(doc.containers && doc.containers.length)",
    "fieldname": "net_weight",
    "fieldtype": "Float",
+   "hidden": 1,
    "label": "Total Net Weight (KGS)",
-   "precision": "3"
+   "precision": "3",
+   "read_only": 1
   },
   {
-   "depends_on": "eval:!(doc.containers && doc.containers.length)",
    "fieldname": "gross_weight",
    "fieldtype": "Float",
+   "hidden": 1,
    "label": "Total Gross Weight (KGS)",
-   "precision": "3"
+   "precision": "3",
+   "read_only": 1
   },
   {
-   "depends_on": "eval:!(doc.containers && doc.containers.length)",
    "fieldname": "no_of_packages",
    "fieldtype": "Int",
-   "label": "Total No of Packages"
+   "hidden": 1,
+   "label": "Total No of Packages",
+   "read_only": 1
   },
   {
    "default": "0",
@@ -2022,7 +2023,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 18:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Shipment",

@@ -66,8 +66,8 @@ try:
 		check("the forwarder quote carries %s" % field, bool(quote_meta.get_field(field)))
 	for field in ("container_no", "net_weight", "gross_weight", "no_of_packages",
 	              "shipping_line_seal_no"):
-		check("%s hides once the Containers table has rows" % field,
-		      "doc.containers" in (meta.get_field(field).depends_on or ""))
+		check("%s is only a hidden copy of the Containers table" % field,
+		      meta.get_field(field).hidden and meta.get_field(field).read_only)
 	check("the old free-text quote container type is kept, hidden",
 	      quote_meta.get_field("container_type").hidden)
 	check("the quote's vessel date is replaced by ATD / ATA",
@@ -134,6 +134,10 @@ try:
 	      (ship.net_weight, ship.no_of_packages, ship.no_of_containers))
 	check("the line seals come from the container rows", ship.shipping_line_seal_no == "LS-1, LS-2",
 	      ship.shipping_line_seal_no)
+	ship.mode = "Air"
+	check("an air consignment is not asked for container numbers or seals",
+	      [r["label"] for r in ship.requirements_for("Container Loaded")] == ["Container Loaded On"])
+	ship.mode = "Sea"
 	check("the seal requirement points at the Containers table",
 	      [r["fieldname"] for r in ship.requirements_for("Container Loaded")
 	       if "Seal" in r["label"]] == ["containers"])

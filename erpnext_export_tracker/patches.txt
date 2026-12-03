@@ -19,3 +19,4 @@ erpnext_export_tracker.patches.rename_proforma_invoice
 erpnext_export_tracker.patches.proforma_own_item_table
 erpnext_export_tracker.patches.backfill_proforma_party
 erpnext_export_tracker.patches.client_flow_changes
+erpnext_export_tracker.patches.containers_from_single_fields
