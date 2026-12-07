@@ -108,6 +108,10 @@ class Proforma(SellingController):
 		self.set_final_destination()
 		self.set_bank_details()
 		self.validate_export_details()
+		# ERPNext builds the schedule on save only for its own order types; a
+		# proforma got one only when the template was picked in the browser, so
+		# a duplicated or scripted one had none
+		self.validate_non_invoice_documents_schedule()
 		self.set_advance_percent()
 		self.update_advance(save=False)
 
