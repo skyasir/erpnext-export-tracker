@@ -83,7 +83,7 @@ frappe.ui.form.on("Proforma", {
 // Mirrors Proforma.advance_pending(): the order waits for the advance the
 // payment terms ask for
 function advance_pending(frm) {
-	if (!frm.doc.is_export || !flt(frm.doc.advance_percent)) return 0;
+	if (!flt(frm.doc.advance_percent)) return 0;
 	return Math.max(flt(frm.doc.advance_amount) - flt(frm.doc.advance_received), 0);
 }
 

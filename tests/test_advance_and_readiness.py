@@ -2,7 +2,7 @@
 
 The rest of the client's change list (sections 1.3.3, 2.1, 2.2, 2.5, 3.3.4 and 7):
 
-* an export proforma whose payment terms ask for an advance cannot become a
+* a proforma (export or domestic) whose payment terms ask for an advance cannot become a
   Sales Order until Accounts has booked that advance against it;
 * Export sends Accounts the SWIFT copy; Accounts raises the receipt from the
   proforma, and a foreign-currency receipt cannot be submitted without its
@@ -271,10 +271,10 @@ try:
 	# ------------------------------------------------------------ other proformas
 	print("\n=== what stays as it was ===")
 	domestic = proforma(is_export=0)
-	check("a domestic proforma is not held for its advance", domestic.advance_pending() == 0)
-	check("and becomes an order straight away", bool(make_sales_order(domestic.name)))
+	check("a domestic proforma is held for its advance too", domestic.advance_pending() == 300)
+	throws("its Sales Order waits for the advance", lambda: make_sales_order(domestic.name))
 	no_terms = proforma(advance_rows=False)
-	check("an export proforma without an advance term is not held",
+	check("a proforma without an advance term is not held",
 	      no_terms.advance_pending() == 0 and bool(make_sales_order(no_terms.name)))
 
 	from erpnext_export_tracker.events.payment_entry import is_foreign_receipt

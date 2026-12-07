@@ -403,8 +403,9 @@ Once the receipt is submitted, the Proforma's **Advance Received** updates and
 its status becomes *Fully Paid*. Only then does *Create → Sales Order* appear.
 
 > **Gate:** raising the order any other way while the advance is pending is
-> refused with the amount still owed. Domestic Proformas, and export Proformas
-> with no advance term, are not held.
+> refused with the amount still owed. This applies to every Proforma, export or
+> domestic. Only a Proforma with no advance term (0%) goes straight to the
+> order.
 
 If Accounts has not booked a SWIFT copy the day after it was sent, it appears
 in their daily mail. Proformas still waiting on their advance appear in the

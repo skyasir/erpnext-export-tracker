@@ -172,8 +172,7 @@ class Proforma(SellingController):
 
 	def advance_pending(self):
 		"""What is still owed before the order may be raised; 0 when nothing is."""
-		# the export flow's rule; a domestic proforma is raised as before
-		if not self.is_export or not flt(self.advance_percent):
+		if not flt(self.advance_percent):
 			return 0
 		return max(flt(self.advance_amount) - flt(self.advance_received), 0)
 

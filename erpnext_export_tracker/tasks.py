@@ -43,14 +43,13 @@ def send_export_reminders():
 # individual checks
 # ----------------------------------------------------------------------
 def advance_pending_before_order():
-	"""Export proformas waiting on their advance before the order (2.1.2)."""
+	"""Proformas waiting on their advance before the order (2.1.2)."""
 	if not frappe.db.has_column("Proforma", "advance_percent"):
 		return []
 	rows = frappe.get_all(
 		"Proforma",
 		filters={
 			"docstatus": 1,
-			"is_export": 1,
 			"advance_percent": [">", 0],
 			"sales_order": ["is", "not set"],
 		},

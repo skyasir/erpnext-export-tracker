@@ -2396,8 +2396,7 @@
    "fieldname": "advance_section",
    "fieldtype": "Section Break",
    "label": "Advance Before Sales Order",
-   "description": "The Sales Order can be raised only once this advance is received and booked by Accounts.",
-   "depends_on": "is_export"
+   "description": "The Sales Order can be raised only once this advance is received and booked by Accounts."
   },
   {
    "fieldname": "advance_percent",
@@ -2433,7 +2432,7 @@
    "fieldname": "payment_advice_section",
    "fieldtype": "Section Break",
    "label": "Payment Advice to Accounts",
-   "depends_on": "eval:doc.is_export && doc.docstatus==1"
+   "depends_on": "eval:doc.docstatus==1"
   },
   {
    "fieldname": "swift_copy",
@@ -2482,7 +2481,7 @@
    "link_fieldname": "custom_proforma_invoice"
   }
  ],
- "modified": "2026-12-07 18:00:00.000000",
+ "modified": "2026-12-07 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Proforma",
