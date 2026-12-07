@@ -460,14 +460,14 @@ def get_custom_fields():
 				"module": MODULE,
 			},
 		],
-		# the inward remittance: which proforma it pays, and the bank papers
-		# Accounts needs before a foreign-currency receipt may be submitted
+		# the inward remittance, on its own tab: which proforma it pays, and the
+		# bank papers Accounts needs before a foreign-currency receipt is submitted
 		"Payment Entry": [
 			{
 				"fieldname": "custom_export_remittance_section",
 				"label": "Export Remittance",
-				"fieldtype": "Section Break",
-				"insert_after": "clearance_date",
+				"fieldtype": "Tab Break",
+				"insert_after": tab_anchor("Payment Entry"),
 				"collapsible": 0,
 				"depends_on": "eval:doc.payment_type=='Receive' && doc.party_type=='Customer'",
 				"module": MODULE,

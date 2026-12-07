@@ -159,8 +159,9 @@ try:
 	# ------------------------------------------------------------ 2.2.1
 	print("\n=== 2.2.1 Export sends Accounts the SWIFT copy ===")
 	pi.reload()
-	throws("a SWIFT copy is required", lambda: pi.notify_accounts(None, 300))
-	sent = pi.notify_accounts("/files/swift-test.pdf", 300, "Received in our account today")
+	throws("a SWIFT copy is required", lambda: pi.notify_accounts(None, 100))
+	# the client pays the 300 advance in two instalments: 100 now, 200 later
+	sent = pi.notify_accounts("/files/swift-test.pdf", 100, "First instalment received today")
 	pi.reload()
 	check("Accounts users are notified", sent >= 1 and notifications_for(USER, "Proforma", pi.name),
 	      notifications_for(USER, "Proforma", pi.name))
@@ -173,8 +174,10 @@ try:
 	check("the receipt names the proforma and the customer",
 	      pe.custom_proforma == pi.name and pe.party == CUSTOMER and pe.payment_type == "Receive")
 	check("the receipt carries the SWIFT copy", pe.custom_swift_copy == "/files/swift-test.pdf")
-	check("the receipt is for the pending advance in the party currency",
-	      flt(pe.paid_amount) == (300 if pe.paid_from_account_currency == CURRENCY else 300 * 3.67),
+	in_party_currency = lambda amount: (  # noqa: E731
+		amount if pe.paid_from_account_currency == CURRENCY else flt(amount * 3.67, 2))
+	check("the receipt is for the advised instalment, not the whole advance",
+	      flt(pe.paid_amount) == in_party_currency(100),
 	      (pe.paid_amount, pe.paid_from_account_currency))
 	pe.reference_no = "SWIFT-TEST-1"
 	pe.reference_date = today()
@@ -196,6 +199,28 @@ try:
 	check("submitted with FYN and XAR", pe.docstatus == 1)
 
 	pi.reload()
+	check("one instalment leaves it Partially Paid", pi.advance_payment_status == "Partially Paid"
+	      and flt(pi.advance_received) == 100, (pi.advance_payment_status, pi.advance_received))
+	throws("the order still waits for the rest", lambda: make_sales_order(pi.name))
+
+	first = pe
+	pe = pi.make_payment_entry()
+	check("the next receipt is for what is still pending, not the advice already booked",
+	      flt(pe.paid_amount) == in_party_currency(200), pe.paid_amount)
+	pe.reference_no = "SWIFT-TEST-2"
+	pe.reference_date = today()
+	if not pe.paid_to:
+		pe.paid_to = BANK
+	if pe.paid_from_account_currency != COMPANY_CURRENCY:
+		pe.source_exchange_rate = 3.67
+	pe.custom_fyn_screenshot = "/files/fyn-test.png"
+	pe.custom_xar_no = "XAR-TEST-002"
+	pe.custom_xar_date = today()
+	pe.insert()
+	pe.submit()
+	receipts = [first, pe]
+
+	pi.reload()
 	check("the proforma sees the advance", flt(pi.advance_received) == 300, pi.advance_received)
 	check("advance status is Fully Paid", pi.advance_payment_status == "Fully Paid")
 
@@ -208,19 +233,22 @@ try:
 	so.insert()
 	check("the Sales Order is raised once the advance is in", bool(so.name))
 	so.submit()
-	pe.reload()
-	check("the advance now references the order",
-	      [(r.reference_doctype, r.reference_name, flt(r.allocated_amount)) for r in pe.references]
-	      == [("Sales Order", so.name, flt(pe.paid_amount))],
-	      [(r.reference_doctype, r.reference_name, r.allocated_amount) for r in pe.references])
-	check("nothing of it is left unallocated", flt(pe.unallocated_amount) == 0, pe.unallocated_amount)
-	check("the order counts it as Advance Paid",
-	      flt(frappe.db.get_value("Sales Order", so.name, "advance_paid")) == flt(pe.paid_amount))
+	for r in receipts:
+		r.reload()
+	check("both instalments now reference the order",
+	      [[(x.reference_doctype, x.reference_name, flt(x.allocated_amount)) for x in r.references]
+	       for r in receipts]
+	      == [[("Sales Order", so.name, flt(r.paid_amount))] for r in receipts],
+	      [[(x.reference_name, x.allocated_amount) for x in r.references] for r in receipts])
+	check("nothing of them is left unallocated", all(flt(r.unallocated_amount) == 0 for r in receipts))
+	total_paid = sum(flt(r.paid_amount) for r in receipts)
+	check("the order counts both as Advance Paid",
+	      flt(frappe.db.get_value("Sales Order", so.name, "advance_paid")) == total_paid)
 	pi.reload()
 	check("the proforma still sees the advance", pi.advance_payment_status == "Fully Paid")
 	shipment = frappe.get_doc("Export Shipment", frappe.db.get_value("Sales Order", so.name,
 	                                                                  "custom_export_shipment"))
-	check("the shipment counts the advance once", flt(shipment.total_received) == flt(pe.paid_amount),
+	check("the shipment counts the advance once", flt(shipment.total_received) == total_paid,
 	      shipment.total_received)
 	check("the shipment knows the order ships with IGST", shipment.export_under == "Payment of IGST",
 	      shipment.export_under)
@@ -247,9 +275,11 @@ try:
 	check("the proforma advance counts as received on the shipment",
 	      flt(shipment.total_received) == 300, shipment.total_received)
 	result = shipment.fetch_payments()
-	row = next((r for r in shipment.payments if r.payment_entry == pe.name), None)
-	check("Fetch Payments lists the proforma receipt", bool(row), result)
-	check("its XAR comes from the receipt", row and row.xar_no == "XAR-TEST-001")
+	rows = {r.payment_entry: r.xar_no for r in shipment.payments}
+	check("Fetch Payments lists every instalment once", sorted(rows) == sorted(r.name for r in receipts)
+	      and len(shipment.payments) == len(receipts), result)
+	check("each XAR comes from its receipt",
+	      [rows.get(r.name) for r in receipts] == ["XAR-TEST-001", "XAR-TEST-002"], rows)
 
 	req = {r["label"]: r for r in shipment.requirements_for("Freight Finalised")}
 	advance_req = next((r for label, r in req.items() if label.startswith("Advance received")), None)

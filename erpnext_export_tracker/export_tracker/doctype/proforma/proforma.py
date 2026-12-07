@@ -399,6 +399,26 @@ def check_advance_received(proforma):
 		)
 
 
+def unbooked_advice(pi):
+	"""The amount on Export's last Notify Accounts, until a receipt books it.
+
+	A client may pay the advance in instalments; each one is advised with its
+	own SWIFT copy and booked as its own receipt, so the receipt starts from
+	the instalment rather than from the whole balance.
+	"""
+	if not (flt(pi.payment_advice_amount) and pi.payment_advised_on):
+		return 0
+	booked_since = frappe.db.exists(
+		"Payment Entry",
+		{
+			"custom_proforma": pi.name,
+			"docstatus": 1,
+			"creation": [">", pi.payment_advised_on],
+		},
+	)
+	return 0 if booked_since else flt(pi.payment_advice_amount)
+
+
 def make_advance_payment_entry(pi):
 	"""An unallocated receipt from the customer, tied to the proforma.
 
@@ -419,7 +439,9 @@ def make_advance_payment_entry(pi):
 
 	party_account = get_party_account("Customer", customer, pi.company)
 	party_currency = get_account_currency(party_account)
-	pending = pi.advance_pending() or flt(pi.payment_advice_amount) or flt(pi.grand_total)
+	# the instalment Export advised, while no receipt has been booked since;
+	# otherwise whatever is still pending
+	pending = unbooked_advice(pi) or pi.advance_pending() or flt(pi.grand_total)
 	# the pending amount is in the proforma's currency; the receipt is booked in
 	# the party account's
 	if party_currency != pi.currency:

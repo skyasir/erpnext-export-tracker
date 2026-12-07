@@ -390,10 +390,19 @@ While an advance is pending, the Proforma shows the amount and offers
 2. **Payment → Notify Accounts (SWIFT)** (Export). When the client sends the
    SWIFT copy, attach it here with the amount. Everyone with the *Notify
    Accounts Role* gets a notification with the SWIFT copy.
-3. **Create → Payment Entry** (Accounts). Raises the receipt from the client
-   for the pending advance, already linked to the Proforma and carrying the
-   SWIFT copy. Book the inward remittance and fill **FYN Screenshot**, **XAR
-   No** and **XAR Date** under *Export Remittance*.
+3. **Create → Payment Entry** (Accounts). Raises the receipt from the client,
+   already linked to the Proforma and carrying the SWIFT copy. Its amount is
+   the one Export advised in step 2, or, when nothing new was advised, what is
+   still pending. Book the inward remittance and fill **FYN Screenshot**, **XAR
+   No** and **XAR Date** on the receipt's *Export Remittance* tab.
+
+**Advance in instalments.** A client may pay the advance in several parts.
+Repeat steps 2 and 3 for each part: every receipt carries its own SWIFT copy,
+FYN screenshot and XAR, and the Proforma adds them up. It stays *Partially
+Paid*, with the balance shown on the form, until the total reaches the advance.
+Change the receipt's amount only by editing **Received Amount** as well: in a
+foreign-currency receipt ERPNext does not recalculate the bank side once it is
+filled, and the gap is booked as exchange gain or loss.
 
 > **Gate:** a receipt in a foreign currency cannot be submitted until the FYN
 > screenshot and XAR No are filled in. Receipts in the company's own currency
