@@ -349,7 +349,7 @@ def compliance_pending():
 	if form_m:
 		blocks.append(
 			table(
-				"Form M / BA number not yet received",
+				"Form M not yet received",
 				["Shipment", "Customer", "Destination", "ETD"],
 				[
 					[

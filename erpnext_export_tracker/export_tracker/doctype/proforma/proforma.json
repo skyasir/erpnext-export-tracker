@@ -2472,7 +2472,7 @@
    "link_fieldname": "custom_proforma"
   }
  ],
- "modified": "2026-12-08 14:00:00.000000",
+ "modified": "2026-12-08 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Proforma",
@@ -2549,5 +2549,6 @@
  "timeline_field": "customer",
  "title_field": "customer_name",
  "track_changes": 1,
- "track_seen": 1
+ "track_seen": 1,
+ "default_print_format": "Proforma"
 }

@@ -520,7 +520,7 @@ def check_advance_received(proforma):
 			_("The payment terms ask for a {0}% advance ({1}) before the order. {2} has been "
 			  "received, so {3} is still pending. Accounts has to book the payment against this "
 			  "proforma first.").format(
-				flt(doc.advance_percent),
+				f"{flt(doc.advance_percent):g}",
 				frappe.utils.fmt_money(doc.advance_amount, currency=doc.currency),
 				frappe.utils.fmt_money(doc.received_in_own_currency(), currency=doc.currency),
 				frappe.utils.fmt_money(pending, currency=doc.currency),

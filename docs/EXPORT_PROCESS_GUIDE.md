@@ -238,7 +238,7 @@ the only three questions the desk actually has.
   quietly disappearing, so a skipped step stays visible until it is done.
 - **go** jumps straight to the field, opening the right tab on the way.
 - A destination with a country profile shows its note here too — *"The buyer
-  opens Form M and the BA number before shipment. SONCAP inspection applies."*
+  opens Form M (it carries the BA number) before shipment. SONCAP inspection applies."*
 
 The panel is generated from the same list of requirements that `validate()`
 enforces, so it can never promise something the save will then refuse.

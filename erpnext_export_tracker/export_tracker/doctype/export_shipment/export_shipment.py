@@ -144,15 +144,23 @@ class ExportShipment(Document):
 			self.consignee_name = so.customer_name
 
 	def set_payment_terms_from_proforma(self, proforma):
-		"""The advance asked for and LUT or IGST come from the proforma; an
-		order raised without one reads India Compliance's export-with-GST flag."""
+		"""The advance asked for, LUT or IGST and the destination come from the
+		proforma; an order raised without one reads India Compliance's
+		export-with-GST flag, and the customer's country stands in for the
+		destination."""
 		pi = (
-			frappe.db.get_value("Proforma", proforma, ["advance_percent", "export_under"], as_dict=True)
+			frappe.db.get_value(
+				"Proforma", proforma, ["advance_percent", "export_under", "destination_country"],
+				as_dict=True,
+			)
 			if proforma
 			else None
 		)
 		if pi and self.advance_percent is None:
 			self.advance_percent = pi.advance_percent
+		# the goods' destination, which is not always where the customer sits
+		if pi and pi.destination_country and not self.destination_country:
+			self.destination_country = pi.destination_country
 		if not self.export_under:
 			if pi and pi.export_under:
 				self.export_under = pi.export_under
@@ -233,6 +241,7 @@ class ExportShipment(Document):
 			self.freight_currency = row.currency or self.freight_currency
 			self.selected_transit_days = row.transit_days
 			self.selected_free_days = row.free_days
+			self.etd = self.etd or row.etd
 			self.eta = self.eta or row.eta
 			if row.vessel and not self.vessel_flight_no:
 				self.vessel_flight_no = row.vessel

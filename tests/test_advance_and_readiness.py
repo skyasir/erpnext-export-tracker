@@ -126,6 +126,8 @@ try:
 			"is_export": is_export,
 			"consignee_name": "Test Consignee",
 			"export_under": "Payment of IGST",
+			# not the customer's own country, as for goods shipped onward
+			"destination_country": "Kenya",
 			"items": [{"item_code": ITEM.name, "qty": qty, "rate": rate,
 			           "delivery_date": add_days(today(), 30)}],
 		})
@@ -283,6 +285,22 @@ try:
 	check("the shipment knows the order ships with IGST", shipment.export_under == "Payment of IGST",
 	      shipment.export_under)
 	check("the shipment carries the advance %", flt(shipment.advance_percent) == 30)
+	check("the shipment goes where the proforma says, not where the customer sits",
+	      shipment.destination_country == "Kenya", shipment.destination_country)
+
+	# the invoice raised from the order prints the shipment's containers and carriage
+	from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
+	shipment.append("containers", {"container_size": "20 FEET", "container_no": "TEST1234567",
+	                               "gross_weight": 8000})
+	shipment.vessel_flight_no = "TEST VESSEL V.1"
+	shipment.save()
+	si = make_sales_invoice(so.name)
+	si.insert()
+	check("an invoice made from the order carries the shipment's containers",
+	      si.custom_container_no == "TEST1234567" and flt(si.custom_gross_weight) == 8000,
+	      (si.custom_container_no, si.custom_gross_weight))
+	check("and its vessel", si.custom_vessel_flight_no == "TEST VESSEL V.1", si.custom_vessel_flight_no)
+	si.delete()
 
 	readiness = frappe.get_all("Export Readiness", filters={"export_shipment": shipment.name},
 	                           fields=["name", "department", "status"])

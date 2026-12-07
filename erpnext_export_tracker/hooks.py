@@ -93,7 +93,7 @@ doc_events = {
 		"on_update_after_submit": "erpnext_export_tracker.events.sales_order.on_update_after_submit",
 	},
 	"Sales Invoice": {
-		"validate": FILL_PARTIES,
+		"validate": ["erpnext_export_tracker.events.sales_invoice.validate", FILL_PARTIES],
 		"on_submit": "erpnext_export_tracker.events.sales_invoice.on_submit",
 		"on_cancel": "erpnext_export_tracker.events.sales_invoice.on_cancel",
 	},

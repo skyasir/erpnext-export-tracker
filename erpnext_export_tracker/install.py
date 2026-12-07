@@ -803,7 +803,7 @@ COUNTRY_PROFILES = {
 		"inspection_agency": "SONCAP",
 		"form_m_required": 1,
 		"special_requirement": (
-			"The buyer opens Form M and the BA number before shipment. "
+			"The buyer opens Form M (it carries the BA number) before shipment. "
 			"SONCAP inspection applies; the CCVO goes with the post-shipment set."
 		),
 	},

@@ -102,6 +102,7 @@ try:
 	row = ship.cha_quotes[0]
 	check("landed total includes destination and special charges", row.total_amount == 2450,
 	      row.total_amount)
+	check("the selected quote's ETD reaches the shipment", str(ship.etd) == today(), ship.etd)
 	check("the selected quote's ATD reaches the shipment", str(ship.atd) == add_days(today(), 1),
 	      ship.atd)
 	check("the selected quote's route reaches the shipment",

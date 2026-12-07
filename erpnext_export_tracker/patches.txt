@@ -24,3 +24,4 @@ erpnext_export_tracker.patches.adopt_proforma_bank_fields
 erpnext_export_tracker.patches.proforma_ordered_in_parts
 erpnext_export_tracker.patches.proforma_standard_advance_paid
 erpnext_export_tracker.patches.proforma_advance_terms
+erpnext_export_tracker.patches.form_m_note_without_ba
