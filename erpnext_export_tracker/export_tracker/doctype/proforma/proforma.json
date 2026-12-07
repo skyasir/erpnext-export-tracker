@@ -2486,9 +2486,14 @@
    "group": "Selling",
    "link_doctype": "Sales Order",
    "link_fieldname": "custom_proforma_invoice"
+  },
+  {
+   "group": "Payment",
+   "link_doctype": "Payment Entry",
+   "link_fieldname": "custom_proforma"
   }
  ],
- "modified": "2026-12-08 10:00:00.000000",
+ "modified": "2026-12-08 10:30:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Proforma",
