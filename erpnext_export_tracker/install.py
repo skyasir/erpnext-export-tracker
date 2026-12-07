@@ -460,6 +460,103 @@ def get_custom_fields():
 				"module": MODULE,
 			},
 		],
+		# which terms are paid before the order: ticked on the term once, copied
+		# onto a proforma's schedule rows, where the ticked shares add up to the
+		# advance the proforma asks for
+		"Payment Term": [
+			{
+				"fieldname": "custom_is_advance",
+				"label": "Is Advance",
+				"fieldtype": "Check",
+				"insert_after": "mode_of_payment",
+				"description": "Paid before the order. A proforma asks for this share as its advance.",
+				"module": MODULE,
+			},
+		],
+		"Payment Schedule": [
+			{
+				"fieldname": "custom_is_advance",
+				"label": "Is Advance",
+				"fieldtype": "Check",
+				"insert_after": "payment_term",
+				"depends_on": "eval:doc.parenttype=='Proforma'",
+				"description": "Counts towards the advance required before the order",
+				"module": MODULE,
+			},
+		],
+		# the proforma row an order row came from -- the same job quotation_item
+		# does for a quotation, so one proforma can be ordered in parts
+		"Sales Order Item": [
+			{
+				"fieldname": "custom_proforma_item",
+				"label": "Proforma Item",
+				"fieldtype": "Data",
+				"insert_after": "quotation_item",
+				"hidden": 1,
+				"read_only": 1,
+				"no_copy": 1,
+				"module": MODULE,
+			},
+		],
+		# the inward remittance, on its own tab: which proforma it pays, and the
+		# bank papers Accounts needs before a foreign-currency receipt is submitted
+		"Payment Entry": [
+			{
+				"fieldname": "custom_export_remittance_section",
+				"label": "Export Remittance",
+				"fieldtype": "Tab Break",
+				"insert_after": tab_anchor("Payment Entry"),
+				"collapsible": 0,
+				"depends_on": "eval:doc.payment_type=='Receive' && doc.party_type=='Customer'",
+				"module": MODULE,
+			},
+			{
+				"fieldname": "custom_proforma",
+				"label": "Proforma",
+				"fieldtype": "Link",
+				"options": "Proforma",
+				"insert_after": "custom_export_remittance_section",
+				"description": "The proforma this advance is for. The Sales Order can be raised "
+				"once it is fully paid.",
+				"module": MODULE,
+			},
+			{
+				"fieldname": "custom_swift_copy",
+				"label": "SWIFT Copy",
+				"fieldtype": "Attach",
+				"insert_after": "custom_proforma",
+				"module": MODULE,
+			},
+			{
+				"fieldname": "custom_column_break_remittance",
+				"fieldtype": "Column Break",
+				"insert_after": "custom_swift_copy",
+				"module": MODULE,
+			},
+			{
+				"fieldname": "custom_fyn_screenshot",
+				"label": "FYN Screenshot",
+				"fieldtype": "Attach",
+				"insert_after": "custom_column_break_remittance",
+				"description": "Required before a foreign-currency receipt is submitted",
+				"module": MODULE,
+			},
+			{
+				"fieldname": "custom_xar_no",
+				"label": "XAR No",
+				"fieldtype": "Data",
+				"insert_after": "custom_fyn_screenshot",
+				"description": "Required before a foreign-currency receipt is submitted",
+				"module": MODULE,
+			},
+			{
+				"fieldname": "custom_xar_date",
+				"label": "XAR Date",
+				"fieldtype": "Date",
+				"insert_after": "custom_xar_no",
+				"module": MODULE,
+			},
+		],
 		"Delivery Note": [
 			is_export("company"),
 			{
@@ -706,7 +803,7 @@ COUNTRY_PROFILES = {
 		"inspection_agency": "SONCAP",
 		"form_m_required": 1,
 		"special_requirement": (
-			"The buyer opens Form M and the BA number before shipment. "
+			"The buyer opens Form M (it carries the BA number) before shipment. "
 			"SONCAP inspection applies; the CCVO goes with the post-shipment set."
 		),
 	},
@@ -969,7 +1066,13 @@ def make_gst_custom_fields():
 
 	Silent on a site without India Compliance: no GST app, no GST fields, and a
 	proforma that still totals perfectly well without them.
+
+	The app being on the bench is not enough: another site on the same bench
+	may have it while this one does not, and then GST Settings does not exist.
 	"""
+	if "india_compliance" not in frappe.get_installed_apps():
+		return
+
 	try:
 		from india_compliance.gst_india.constants.custom_fields import CUSTOM_FIELDS
 	except ImportError:

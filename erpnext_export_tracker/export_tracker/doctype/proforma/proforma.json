@@ -103,7 +103,6 @@
   "base_rounding_adjustment",
   "base_rounded_total",
   "section_break_efew",
-  "advance_paid",
   "additional_discount_section",
   "apply_discount_on",
   "base_discount_amount",
@@ -146,6 +145,18 @@
   "ignore_default_payment_terms_template",
   "payment_terms_template",
   "payment_schedule",
+  "advance_section",
+  "advance_percent",
+  "advance_amount",
+  "column_break_advance",
+  "advance_paid",
+  "advance_payment_status",
+  "payment_advice_section",
+  "swift_copy",
+  "payment_advice_amount",
+  "column_break_payment_advice",
+  "payment_advised_on",
+  "payment_advised_by",
   "terms_section_break",
   "tc_name",
   "terms",
@@ -193,6 +204,7 @@
   "terms_of_payment",
   "payment_route",
   "column_break_export_terms",
+  "export_under",
   "fob_value",
   "goods_section",
   "goods_description",
@@ -207,7 +219,6 @@
   "custom_swift_code",
   "more_info",
   "quotation",
-  "sales_order",
   "section_break_78",
   "status",
   "delivery_status",
@@ -216,7 +227,6 @@
   "per_billed",
   "per_picked",
   "billing_status",
-  "advance_payment_status",
   "sales_team_section_break",
   "sales_partner",
   "column_break7",
@@ -255,7 +265,8 @@
   "title",
   "column_break_yvzv",
   "inter_company_order_reference",
-  "party_account_currency"
+  "party_account_currency",
+  "connections_tab"
  ],
  "fields": [
   {
@@ -1082,14 +1093,14 @@
   {
    "fieldname": "advance_paid",
    "fieldtype": "Currency",
-   "hidden": 1,
    "hide_days": 1,
    "hide_seconds": 1,
    "label": "Advance Paid",
    "no_copy": 1,
    "options": "party_account_currency",
    "print_hide": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "From submitted Payment Entries that name this proforma, in the debtors account currency, as on a Sales Order"
   },
   {
    "collapsible": 1,
@@ -1848,16 +1859,6 @@
    "options": "Quotation"
   },
   {
-   "allow_on_submit": 1,
-   "description": "Raised from this proforma",
-   "fieldname": "sales_order",
-   "fieldtype": "Link",
-   "label": "Sales Order",
-   "no_copy": 1,
-   "options": "Sales Order",
-   "read_only": 1
-  },
-  {
    "collapsible": 1,
    "fieldname": "section_break_78",
    "fieldtype": "Section Break",
@@ -1876,7 +1877,7 @@
    "in_list_view": 1,
    "label": "Status",
    "no_copy": 1,
-   "options": "Draft\nSubmitted\nOrdered\nCancelled",
+   "options": "Draft\nSubmitted\nPartially Ordered\nOrdered\nCancelled",
    "print_hide": 1,
    "read_only": 1
   },
@@ -1958,14 +1959,17 @@
   {
    "fieldname": "advance_payment_status",
    "fieldtype": "Select",
-   "hidden": 1,
+   "hidden": 0,
    "hide_days": 1,
    "hide_seconds": 1,
    "in_standard_filter": 1,
-   "label": "Advance Payment Status",
+   "label": "Advance Status",
    "no_copy": 1,
    "options": "Not Requested\nRequested\nPartially Paid\nFully Paid",
-   "print_hide": 1
+   "print_hide": 1,
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "default": "Not Requested"
   },
   {
    "collapsible": 1,
@@ -2367,6 +2371,90 @@
    "options": "Opportunity",
    "no_copy": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "export_under",
+   "fieldtype": "Select",
+   "label": "Export Under",
+   "options": "\nLUT (without IGST)\nPayment of IGST",
+   "allow_on_submit": 1,
+   "depends_on": "is_export",
+   "description": "Accounts is told which one when the Sales Order is submitted"
+  },
+  {
+   "fieldname": "advance_section",
+   "fieldtype": "Section Break",
+   "label": "Advance Before Sales Order",
+   "description": "The Sales Order can be raised only once this advance is received and booked by Accounts."
+  },
+  {
+   "fieldname": "advance_percent",
+   "fieldtype": "Percent",
+   "label": "Advance Required Before Order (%)",
+   "allow_on_submit": 1,
+   "description": "The total of the payment schedule rows ticked Is Advance. 0 means the order can be raised straight away. Can be changed after the proforma is submitted.",
+   "read_only_depends_on": "eval:doc.docstatus==0"
+  },
+  {
+   "fieldname": "advance_amount",
+   "fieldtype": "Currency",
+   "label": "Advance Required",
+   "options": "currency",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_advance",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payment_advice_section",
+   "fieldtype": "Section Break",
+   "label": "Payment Advice to Accounts",
+   "depends_on": "eval:doc.docstatus==1"
+  },
+  {
+   "fieldname": "swift_copy",
+   "fieldtype": "Attach",
+   "label": "SWIFT Copy",
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "payment_advice_amount",
+   "fieldtype": "Currency",
+   "label": "Amount Advised",
+   "options": "currency",
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_payment_advice",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payment_advised_on",
+   "fieldtype": "Datetime",
+   "label": "Accounts Notified On",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "payment_advised_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Notified By",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "grid_page_length": 50,
@@ -2377,9 +2465,14 @@
    "group": "Selling",
    "link_doctype": "Sales Order",
    "link_fieldname": "custom_proforma_invoice"
+  },
+  {
+   "group": "Payment",
+   "link_doctype": "Payment Entry",
+   "link_fieldname": "custom_proforma"
   }
  ],
- "modified": "2026-12-07 12:00:00.000000",
+ "modified": "2026-12-08 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Proforma",
@@ -2456,5 +2549,6 @@
  "timeline_field": "customer",
  "title_field": "customer_name",
  "track_changes": 1,
- "track_seen": 1
+ "track_seen": 1,
+ "default_print_format": "Proforma"
 }

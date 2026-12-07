@@ -1,5 +1,7 @@
 """Rebuild shipment EXP/398 (Malawi) and check the five documents we issue."""
 
+import os
+
 import frappe
 from frappe.utils import add_days, today
 
@@ -11,7 +13,7 @@ def check(label, cond, detail=""):
 	print("%s  %s%s" % ("PASS" if cond else "FAIL", label, (" -- " + str(detail)) if detail else ""))
 
 
-frappe.init(site="supreme.localhost")
+frappe.init(site=os.environ.get("SITE", "supreme.localhost"))
 frappe.connect()
 
 

@@ -86,13 +86,14 @@ doc_events = {
 		"validate": FILL_PARTIES,
 	},
 	"Sales Order": {
-		"validate": FILL_PARTIES,
-		"after_insert": "erpnext_export_tracker.events.sales_order.after_insert",
+		"validate": [FILL_PARTIES, "erpnext_export_tracker.events.sales_order.validate"],
+		"before_insert": "erpnext_export_tracker.events.sales_order.before_insert",
 		"on_submit": "erpnext_export_tracker.events.sales_order.on_submit",
 		"on_cancel": "erpnext_export_tracker.events.sales_order.on_cancel",
+		"on_update_after_submit": "erpnext_export_tracker.events.sales_order.on_update_after_submit",
 	},
 	"Sales Invoice": {
-		"validate": FILL_PARTIES,
+		"validate": ["erpnext_export_tracker.events.sales_invoice.validate", FILL_PARTIES],
 		"on_submit": "erpnext_export_tracker.events.sales_invoice.on_submit",
 		"on_cancel": "erpnext_export_tracker.events.sales_invoice.on_cancel",
 	},
@@ -100,6 +101,7 @@ doc_events = {
 		"on_submit": "erpnext_export_tracker.events.delivery_note.on_submit",
 	},
 	"Payment Entry": {
+		"before_submit": "erpnext_export_tracker.events.payment_entry.before_submit",
 		"on_submit": "erpnext_export_tracker.events.payment_entry.on_submit",
 		"on_cancel": "erpnext_export_tracker.events.payment_entry.on_cancel",
 	},

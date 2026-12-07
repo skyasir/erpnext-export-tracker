@@ -7,9 +7,11 @@ panel reports points at a field that is on the form, and the panel's blocking
 list is exactly what validate() refuses to save.
 """
 
+import os
+
 import frappe
 
-frappe.init(site="supreme.localhost")
+frappe.init(site=os.environ.get("SITE", "supreme.localhost"))
 frappe.connect()
 
 from erpnext_export_tracker.export_tracker.doctype.export_shipment.export_shipment import (  # noqa: E402
@@ -243,7 +245,6 @@ for host in ("Quotation", "Sales Order", "Sales Invoice"):
 # is the site's business, not a defect in the app.
 print("\n=== child tables: grid budget and row-editor balance ===")
 import json  # noqa: E402
-import os  # noqa: E402
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHILD_TABLES = [

@@ -56,6 +56,7 @@
   "column_break_terms",
   "incoterm",
   "terms_of_payment",
+  "export_under",
   "etd",
   "eta",
   "atd",
@@ -119,6 +120,7 @@
   "total_received",
   "column_break_payment",
   "outstanding_amount",
+  "advance_percent",
   "payment_status",
   "final_payment_date",
   "payments_section",
@@ -1790,11 +1792,30 @@
    "hidden": 1,
    "label": "Company Currency",
    "options": "Currency"
+  },
+  {
+   "fieldname": "export_under",
+   "fieldtype": "Select",
+   "label": "Export Under",
+   "options": "\nLUT (without IGST)\nPayment of IGST",
+   "description": "From the proforma; Accounts is told when the Sales Order is submitted"
+  },
+  {
+   "fieldname": "advance_percent",
+   "fieldtype": "Percent",
+   "label": "Advance Before Freight (%)",
+   "description": "From the proforma's payment terms. Freight cannot be finalised until this much is received."
   }
  ],
  "index_web_pages_for_search": 1,
- "links": [],
- "modified": "2026-12-03 20:00:00.000000",
+ "links": [
+  {
+   "link_doctype": "Export Readiness",
+   "link_fieldname": "export_shipment",
+   "group": "Readiness"
+  }
+ ],
+ "modified": "2026-12-07 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Shipment",

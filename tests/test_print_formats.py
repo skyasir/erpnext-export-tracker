@@ -22,7 +22,7 @@ def check(label, cond, detail=""):
 	print("%s  %s%s" % ("PASS" if cond else "FAIL", label, (" -- " + str(detail)) if detail else ""))
 
 
-frappe.init(site="supreme.localhost")
+frappe.init(site=os.environ.get("SITE", "supreme.localhost"))
 frappe.connect()
 frappe.set_user("Administrator")
 

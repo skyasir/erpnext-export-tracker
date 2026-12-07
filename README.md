@@ -38,9 +38,10 @@ Sales Invoice EXP/### → the legal Export Invoice (own print format)
 | **Export Shipment** | The spine. 13-state workflow, CHA comparison, document checklists, LC, bank closure, incentive. |
 | **Export Indent** | Replaces the Excel indent. Production confirms technical details, then management approves. |
 | **Export Document Template** | Country/route-driven checklists. Nigeria pulls SONCAP + CCVO, Uganda SGS, Nepal/Bhutan LUT, Sri Lanka ISFTA. |
-| **Proforma** | The commercial offer, and the earlier document: a submitted proforma raises the Sales Order, which raises the shipment. A copy of the Sales Order in every respect -- same item table, same tax table, same totals -- with export as a checkbox rather than a purpose, so it serves domestic quotes too. |
+| **Proforma** | The commercial offer, and the earlier document: a submitted proforma raises the Sales Order, which raises the shipment. When its payment terms ask for an advance, the order waits until Accounts books that advance against it. A copy of the Sales Order in every respect -- same item table, same tax table, same totals -- with export as a checkbox rather than a purpose, so it serves domestic quotes too. |
 | **Export Country Profile** | Per-destination compliance rules — inspection agency, Form M / BA, inland haulage, COO type, extra documents. Nothing about a destination is hard-coded; add a profile and shipments to it pick the rules up. |
 | **Export Tracker Settings** | IEC code, End Use Code, PAN, banker details, exporter block, reminder thresholds. |
+| **Export Readiness** | One department's tentative timeline and readiness for one export order, opened when the Sales Order is approved (submitted). The departments come from the settings, optionally by item group. |
 
 ## Workflow
 
@@ -141,6 +142,16 @@ approved**, **weekly production updates gone stale**, LC deadlines) and the
 accounts role (XAR pending after payment, EBRC pending after XAR, realisation
 window closing). Every alert is also a report, so a missing SMTP account costs
 you the email, never the information.
+
+Also daily:
+- **Export desk:** proformas still waiting on their advance, and shipments whose
+  ETD or ETA has passed without an ATD or ATA.
+- **Accounts:** SWIFT copies sent to them but not yet booked as a receipt.
+- **Each department:** orders whose readiness has no tentative date yet, or
+  whose date is close.
+
+A foreign-currency receipt (Payment Entry) cannot be submitted without its
+**FYN screenshot** and **XAR No**.
 
 ## Documentation
 

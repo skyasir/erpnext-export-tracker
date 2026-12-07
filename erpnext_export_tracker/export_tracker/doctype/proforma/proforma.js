@@ -22,13 +22,26 @@ frappe.ui.form.on("Proforma", {
 			}
 		}
 
-		if (frm.doc.docstatus === 1 && !frm.doc.sales_order) {
-			frm.add_custom_button(__("Sales Order"), () => make_sales_order(frm), __("Create"));
-			frm.page.set_inner_btn_group_as_primary(__("Create"));
-		}
-		if (frm.doc.sales_order) {
-			frm.add_custom_button(__("Sales Order"), () =>
-				frappe.set_route("Form", "Sales Order", frm.doc.sales_order), __("View"));
+		// ordered in parts like a quotation: orders can be raised until every
+		// row is ordered, and they are listed under Connections
+		if (frm.doc.docstatus === 1 && frm.doc.status !== "Ordered") {
+			const pending = advance_pending(frm);
+			if (pending > 0) {
+				frm.dashboard.add_comment(
+					__("Advance of {0} pending. The Sales Order can be raised once Accounts books it.",
+						[format_currency(pending, frm.doc.currency)]),
+					"orange", true);
+				frm.add_custom_button(__("Payment Reminder"), () => send_payment_reminder(frm, pending),
+					__("Payment"));
+				frm.add_custom_button(__("Notify Accounts (SWIFT)"), () => notify_accounts(frm),
+					__("Payment"));
+			} else {
+				frm.add_custom_button(__("Sales Order"), () => make_sales_order(frm), __("Create"));
+				frm.page.set_inner_btn_group_as_primary(__("Create"));
+			}
+			if (frappe.model.can_create("Payment Entry")) {
+				frm.add_custom_button(__("Payment Entry"), () => make_payment_entry(frm), __("Create"));
+			}
 		}
 	},
 
@@ -65,6 +78,65 @@ frappe.ui.form.on("Proforma", {
 	},
 });
 
+// Proforma.advance_pending(), sent with the form: the order waits for the
+// advance the payment terms ask for
+function advance_pending(frm) {
+	return flt(frm.doc.__onload?.advance_pending);
+}
+
+// 2.1.2: remind the client before the order, by email from the proforma
+function send_payment_reminder(frm, pending) {
+	frm.call("mark_payment_requested").then(() => {
+		new frappe.views.CommunicationComposer({
+			doc: frm.doc,
+			frm: frm,
+			recipients: frm.doc.contact_email || "",
+			subject: __("Advance payment for Proforma {0}", [frm.doc.name]),
+			message: __("Dear Sir / Madam,<br><br>Please arrange the advance payment of {0} "
+				+ "against our Proforma Invoice {1} dated {2}, so that we can confirm your order "
+				+ "and take it into production.<br><br>Kindly share the SWIFT copy once the "
+				+ "remittance is made.<br><br>Regards",
+				[format_currency(pending, frm.doc.currency), frm.doc.name,
+					frappe.datetime.str_to_user(frm.doc.transaction_date)]),
+			attach_document_print: true,
+		});
+	});
+}
+
+// 2.2.1: Export tells Accounts the money has arrived, with the SWIFT copy
+function notify_accounts(frm) {
+	const d = new frappe.ui.Dialog({
+		title: __("Payment received - notify Accounts"),
+		fields: [
+			{ fieldname: "swift_copy", fieldtype: "Attach", label: __("SWIFT Copy"), reqd: 1,
+				default: frm.doc.swift_copy },
+			{ fieldname: "amount", fieldtype: "Currency", label: __("Amount Received"),
+				options: frm.doc.currency, default: advance_pending(frm) },
+			{ fieldname: "remarks", fieldtype: "Small Text", label: __("Remarks") },
+		],
+		primary_action_label: __("Notify Accounts"),
+		primary_action(values) {
+			frm.call("notify_accounts", values).then((r) => {
+				d.hide();
+				frappe.show_alert({
+					message: __("Accounts notified ({0} users)", [r.message || 0]),
+					indicator: "green",
+				});
+				frm.reload_doc();
+			});
+		},
+	});
+	d.show();
+}
+
+// 2.2.2: Accounts books the inward remittance against the proforma
+function make_payment_entry(frm) {
+	frm.call({ doc: frm.doc, method: "make_payment_entry", freeze: true }).then((r) => {
+		const doc = frappe.model.sync(r.message)[0];
+		frappe.set_route("Form", doc.doctype, doc.name);
+	});
+}
+
 function make_sales_order(frm) {
 	frappe.model.open_mapped_doc({
 		method: "erpnext_export_tracker.export_tracker.doctype.proforma"
@@ -96,9 +168,57 @@ function make_sales_order(frm) {
 		company() {
 			super.company && super.company();
 		}
+
+		// ERPNext calls this once a template or a term has filled the schedule.
+		// Rows straight from the server carry no Is Advance yet; rows already
+		// ticked or unticked are left as they are.
+		update_payment_schedule_grid_labels(company_currency) {
+			super.update_payment_schedule_grid_labels(company_currency);
+			const fresh = (this.frm.doc.payment_schedule || [])
+				.filter((row) => row.custom_is_advance == null);
+			if (fresh.length) mark_advance_rows(this.frm, fresh);
+		}
 	};
 
 	if (typeof cur_frm !== "undefined" && cur_frm && typeof extend_cscript === "function") {
 		extend_cscript(cur_frm.cscript, new erpnext.selling.ProformaController({ frm: cur_frm }));
 	}
 })();
+
+// The advance before the order is the share of the schedule rows ticked Is
+// Advance; a term ticked Is Advance ticks its rows. The server does the same on
+// save (Proforma.set_advance_percent, mark_advance_rows).
+function set_advance_percent(frm) {
+	if (frm.doc.docstatus !== 0) return;
+	const percent = (frm.doc.payment_schedule || [])
+		.filter((row) => row.custom_is_advance)
+		.reduce((total, row) => total + flt(row.invoice_portion), 0);
+	frm.set_value("advance_percent", percent);
+}
+
+async function mark_advance_rows(frm, rows) {
+	const terms = [...new Set(rows.map((row) => row.payment_term).filter(Boolean))];
+	const advance = terms.length
+		? await frappe.db.get_list("Payment Term", {
+			filters: { name: ["in", terms], custom_is_advance: 1 }, pluck: "name",
+		})
+		: [];
+	for (const row of rows) row.custom_is_advance = advance.includes(row.payment_term) ? 1 : 0;
+	frm.refresh_field("payment_schedule");
+	set_advance_percent(frm);
+}
+
+frappe.ui.form.on("Payment Schedule", {
+	payment_term(frm, cdt, cdn) {
+		if (frm.doctype === "Proforma") mark_advance_rows(frm, [locals[cdt][cdn]]);
+	},
+	custom_is_advance(frm) {
+		if (frm.doctype === "Proforma") set_advance_percent(frm);
+	},
+	invoice_portion(frm) {
+		if (frm.doctype === "Proforma") set_advance_percent(frm);
+	},
+	payment_schedule_remove(frm) {
+		if (frm.doctype === "Proforma") set_advance_percent(frm);
+	},
+});

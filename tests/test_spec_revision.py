@@ -3,10 +3,12 @@
 Runs in a transaction and rolls back, so it leaves nothing behind.
 """
 
+import os
+
 import frappe
 from frappe.utils import add_days, flt, today
 
-frappe.init(site="supreme.localhost")
+frappe.init(site=os.environ.get("SITE", "supreme.localhost"))
 frappe.connect()
 frappe.set_user("Administrator")
 
@@ -129,7 +131,10 @@ check("export block is a gated tab, not the whole document",
 
 def build(is_export):
 	pi = frappe.new_doc("Proforma")
-	pi.customer = CUSTOMER
+	# addressed through the party fields since a proforma may go to a Lead or
+	# Prospect as well as a Customer
+	pi.proforma_to = "Customer"
+	pi.party_name = CUSTOMER
 	pi.company = COMPANY
 	pi.transaction_date = today()
 	pi.currency = "INR" if not is_export else "USD"
@@ -173,7 +178,8 @@ check("base totals convert at the rate",
       "%s = %s x 93" % (pi.base_grand_total, pi.grand_total))
 
 pi_no_consignee = frappe.new_doc("Proforma")
-pi_no_consignee.update({"customer": CUSTOMER, "company": COMPANY, "is_export": 1,
+pi_no_consignee.update({"proforma_to": "Customer", "party_name": CUSTOMER,
+                        "company": COMPANY, "is_export": 1,
                         "transaction_date": today(), "currency": "USD",
                         "conversion_rate": 93})
 pi_no_consignee.append("items", {"item_code": ITEM, "qty": 1, "rate": 10,
@@ -203,8 +209,8 @@ check("order carries the export block across",
 check("order carries the incoterm and named place",
       so.incoterm == "CIF" and so.named_place == "APAPA PORT, LAGOS")
 check("order points back at the proforma", so.custom_proforma_invoice == pi.name)
-check("proforma points at its order",
-      frappe.db.get_value("Proforma", pi.name, "sales_order") == so.name)
+check("each order row points at the proforma row it came from",
+      [r.custom_proforma_item for r in so.items] == [r.name for r in pi.items])
 
 pi.reload()
 pi.consignee_name = "ROYAL AGRO NIGERIA PLC."
@@ -212,8 +218,8 @@ pi.save()
 so.reload()
 check("editing the proforma updates the draft order",
       so.custom_consignee_name == "ROYAL AGRO NIGERIA PLC.", so.custom_consignee_name)
-check("status turns to Ordered",
-      frappe.db.get_value("Proforma", pi.name, "status") == "Ordered",
+check("a draft order does not count as ordered yet, as with a quotation",
+      frappe.db.get_value("Proforma", pi.name, "status") == "Submitted",
       frappe.db.get_value("Proforma", pi.name, "status"))
 
 # --- a domestic proforma raises a domestic order
@@ -232,7 +238,8 @@ print("\n=== 6. taxes and discount behave like an order ===")
 TAX_ACCOUNT = frappe.db.get_value("Account", {"company": COMPANY, "is_group": 0,
                                               "root_type": "Expense"}, "name")
 taxed = frappe.new_doc("Proforma")
-taxed.customer = CUSTOMER
+taxed.proforma_to = "Customer"
+taxed.party_name = CUSTOMER
 taxed.company = COMPANY
 taxed.transaction_date = today()
 taxed.currency = "INR"

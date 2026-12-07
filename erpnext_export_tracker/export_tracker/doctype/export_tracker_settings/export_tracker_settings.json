@@ -47,7 +47,10 @@
   "column_break_reminder2",
   "xar_pending_days",
   "ebrc_pending_days",
-  "realisation_period_months"
+  "realisation_period_months",
+  "order_approval_section",
+  "department_rules",
+  "readiness_reminder_days"
  ],
  "fields": [
   {
@@ -292,12 +295,30 @@
    "fieldname": "realisation_period_months",
    "fieldtype": "Int",
    "label": "Realisation Period (Months)"
+  },
+  {
+   "fieldname": "order_approval_section",
+   "fieldtype": "Section Break",
+   "label": "Sales Order Approval",
+   "description": "When an export Sales Order is submitted (approved), each matching department gets a readiness record to update with its tentative timeline, and is notified."
+  },
+  {
+   "fieldname": "department_rules",
+   "fieldtype": "Table",
+   "options": "Export Department Rule",
+   "label": "Departments to Notify"
+  },
+  {
+   "fieldname": "readiness_reminder_days",
+   "fieldtype": "Int",
+   "label": "Readiness Reminder Days Before Tentative Date",
+   "default": "3"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-07-30 10:00:00.000000",
+ "modified": "2026-12-07 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Tracker Settings",

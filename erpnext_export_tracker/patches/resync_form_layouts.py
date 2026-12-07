@@ -27,7 +27,7 @@ MODULE = "Export Tracker"
 
 # doctypes we only add custom fields to -- the form belongs to ERPNext, so only
 # our own fields are repositioned there, never anybody else's
-HOSTS = ("Quotation", "Sales Order", "Sales Invoice", "Delivery Note")
+HOSTS = ("Quotation", "Sales Order", "Sales Invoice", "Delivery Note", "Payment Entry")
 
 
 def execute():
