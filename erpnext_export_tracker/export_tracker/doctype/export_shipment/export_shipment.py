@@ -628,7 +628,7 @@ class ExportShipment(Document):
 			if flt(self.advance_percent):
 				out.append(
 					R(
-						_("Advance received ({0}% of the order)").format(flt(self.advance_percent)),
+						_("Advance received ({0}% of the order)").format(f"{flt(self.advance_percent):g}"),
 						flt(self.total_received) >= self.advance_required() - 0.01,
 						"total_received",
 						hint=_("{0} of {1} received. Use Payment > Fetch Payments once Accounts "

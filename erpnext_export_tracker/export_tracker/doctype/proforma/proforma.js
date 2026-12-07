@@ -134,7 +134,7 @@ function notify_accounts(frm) {
 
 // 2.2.2: Accounts books the inward remittance against the proforma
 function make_payment_entry(frm) {
-	frm.call({ method: "make_payment_entry", freeze: true }).then((r) => {
+	frm.call({ doc: frm.doc, method: "make_payment_entry", freeze: true }).then((r) => {
 		const doc = frappe.model.sync(r.message)[0];
 		frappe.set_route("Form", doc.doctype, doc.name);
 	});
