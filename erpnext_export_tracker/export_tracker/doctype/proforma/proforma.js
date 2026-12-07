@@ -168,9 +168,57 @@ function make_sales_order(frm) {
 		company() {
 			super.company && super.company();
 		}
+
+		// ERPNext calls this once a template or a term has filled the schedule.
+		// Rows straight from the server carry no Is Advance yet; rows already
+		// ticked or unticked are left as they are.
+		update_payment_schedule_grid_labels(company_currency) {
+			super.update_payment_schedule_grid_labels(company_currency);
+			const fresh = (this.frm.doc.payment_schedule || [])
+				.filter((row) => row.custom_is_advance == null);
+			if (fresh.length) mark_advance_rows(this.frm, fresh);
+		}
 	};
 
 	if (typeof cur_frm !== "undefined" && cur_frm && typeof extend_cscript === "function") {
 		extend_cscript(cur_frm.cscript, new erpnext.selling.ProformaController({ frm: cur_frm }));
 	}
 })();
+
+// The advance before the order is the share of the schedule rows ticked Is
+// Advance; a term ticked Is Advance ticks its rows. The server does the same on
+// save (Proforma.set_advance_percent, mark_advance_rows).
+function set_advance_percent(frm) {
+	if (frm.doc.docstatus !== 0) return;
+	const percent = (frm.doc.payment_schedule || [])
+		.filter((row) => row.custom_is_advance)
+		.reduce((total, row) => total + flt(row.invoice_portion), 0);
+	frm.set_value("advance_percent", percent);
+}
+
+async function mark_advance_rows(frm, rows) {
+	const terms = [...new Set(rows.map((row) => row.payment_term).filter(Boolean))];
+	const advance = terms.length
+		? await frappe.db.get_list("Payment Term", {
+			filters: { name: ["in", terms], custom_is_advance: 1 }, pluck: "name",
+		})
+		: [];
+	for (const row of rows) row.custom_is_advance = advance.includes(row.payment_term) ? 1 : 0;
+	frm.refresh_field("payment_schedule");
+	set_advance_percent(frm);
+}
+
+frappe.ui.form.on("Payment Schedule", {
+	payment_term(frm, cdt, cdn) {
+		if (frm.doctype === "Proforma") mark_advance_rows(frm, [locals[cdt][cdn]]);
+	},
+	custom_is_advance(frm) {
+		if (frm.doctype === "Proforma") set_advance_percent(frm);
+	},
+	invoice_portion(frm) {
+		if (frm.doctype === "Proforma") set_advance_percent(frm);
+	},
+	payment_schedule_remove(frm) {
+		if (frm.doctype === "Proforma") set_advance_percent(frm);
+	},
+});

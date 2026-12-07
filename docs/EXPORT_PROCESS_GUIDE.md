@@ -374,12 +374,13 @@ choose **Export Under**: *LUT (without IGST)* or *Payment of IGST*. Accounts is
 told which one when the Sales Order is submitted. Submit the Proforma and send
 it to the client.
 
-**The advance before the order.** On the *Terms* tab, **Advance Required
-Before Order (%)** is filled from the payment-terms rows whose name or
-description says *Advance*. For example, a *30% Advance* row gives 30%, and
-*100% Advance* gives 100%. You can change the percentage, even after the
-Proforma is submitted. 0 means the order can be raised straight away, e.g. for
-LC or against-documents terms.
+**The advance before the order.** Tick **Is Advance** on each Payment Term
+that is paid before the order (e.g. *30% Advance*). Its rows on a Proforma's
+payment schedule come in ticked, and you can tick or untick any row. On the
+*Terms* tab, **Advance Required Before Order (%)** is the total of the ticked
+rows. For example, a ticked 30% row gives 30%. Once the Proforma is submitted
+the percentage can still be changed by hand. 0 means the order can be raised
+straight away, e.g. for LC or against-documents terms.
 
 While an advance is pending, the Proforma shows the amount and offers
 *Payment* buttons instead of *Create → Sales Order*:

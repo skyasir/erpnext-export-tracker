@@ -132,7 +132,7 @@ try:
 		if advance_rows:
 			pi.set("payment_schedule", [
 				{"description": "30% Advance", "invoice_portion": 30, "due_date": today(),
-				 "payment_amount": 300},
+				 "payment_amount": 300, "custom_is_advance": 1},
 				{"description": "Balance against BL copy", "invoice_portion": 70,
 				 "due_date": add_days(today(), 30), "payment_amount": 700},
 			])
@@ -143,8 +143,35 @@ try:
 	# ------------------------------------------------------------ 2.1
 	print("\n=== 2.1 the proforma waits for its advance ===")
 	pi = proforma()
-	check("advance % comes from the payment terms rows named Advance", flt(pi.advance_percent) == 30,
+	check("advance % is the share of the rows ticked Is Advance", flt(pi.advance_percent) == 30,
 	      pi.advance_percent)
+
+	# a schedule built from a template ticks the rows whose term is an advance
+	def term(name, portion, is_advance, days=0):
+		if not frappe.db.exists("Payment Term", name):
+			frappe.get_doc({"doctype": "Payment Term", "payment_term_name": name,
+			                "invoice_portion": portion, "due_date_based_on": "Day(s) after invoice date",
+			                "credit_days": days, "custom_is_advance": is_advance}).insert()
+		return {"payment_term": name, "invoice_portion": portion, "credit_days": days,
+		        "due_date_based_on": "Day(s) after invoice date"}
+	template = "Test 40 Deposit 60 Later"
+	if not frappe.db.exists("Payment Terms Template", template):
+		frappe.get_doc({"doctype": "Payment Terms Template", "template_name": template, "terms": [
+			term("Test Deposit 40", 40, 1), term("Test Later 60", 60, 0, 30)]}).insert()
+	draft = frappe.copy_doc(pi)
+	draft.docstatus = 0
+	draft.payment_terms_template = template
+	draft.set("payment_schedule", [])
+	draft.advance_percent = 0
+	draft.insert()
+	check("a template's advance term is ticked on the proforma",
+	      [r.custom_is_advance for r in draft.payment_schedule] == [1, 0],
+	      [(r.payment_term, r.custom_is_advance) for r in draft.payment_schedule])
+	check("and the advance % follows it", flt(draft.advance_percent) == 40, draft.advance_percent)
+	draft.payment_schedule[1].custom_is_advance = 1
+	draft.save()
+	check("ticking another row adds its share", flt(draft.advance_percent) == 100, draft.advance_percent)
+	draft.delete()
 	check("advance required is 30% of the total", flt(pi.advance_amount) == 300, pi.advance_amount)
 	check("nothing received yet", flt(pi.advance_paid) == 0 and pi.advance_pending() == 300)
 

@@ -111,7 +111,10 @@ class Proforma(SellingController):
 		# ERPNext builds the schedule on save only for its own order types; a
 		# proforma got one only when the template was picked in the browser, so
 		# a duplicated or scripted one had none
+		built = not self.get("payment_schedule")
 		self.validate_non_invoice_documents_schedule()
+		if built:
+			mark_advance_rows(self.payment_schedule)
 		self.set_advance_percent()
 		self.update_advance(save=False)
 
@@ -134,19 +137,14 @@ class Proforma(SellingController):
 	# advance before the order
 	# ------------------------------------------------------------------
 	def set_advance_percent(self):
-		"""Default the advance from the payment terms.
-
-		Terms rows whose name or description says "advance" are the part due
-		before the order; their shares add up to the percentage. A value
-		somebody typed is kept.
-		"""
-		if self.advance_percent or not self.get("payment_schedule"):
-			return
-		self.advance_percent = sum(
-			flt(row.invoice_portion)
-			for row in self.payment_schedule
-			if "advance" in f"{row.payment_term or ''} {row.description or ''}".lower()
-		)
+		"""The advance before the order: the shares of the schedule rows ticked
+		Is Advance. Worked out while the proforma is a draft; once submitted
+		the percentage can be changed by hand."""
+		if self.docstatus == 0:
+			self.advance_percent = sum(
+				flt(row.invoice_portion) for row in self.get("payment_schedule") or []
+				if row.get("custom_is_advance")
+			)
 
 	def onload(self):
 		super().onload()
@@ -415,6 +413,19 @@ def advance_paid(proforma):
 	if not rows:
 		return 0, None
 	return flt(sum(flt(r.paid_amount) for r in rows), 2), rows[0].paid_from_account_currency
+
+
+def mark_advance_rows(rows):
+	"""Tick the schedule rows whose payment term is an advance, as the form
+	does when a term or template is picked."""
+	terms = {row.payment_term for row in rows if row.payment_term}
+	if not terms or not frappe.db.has_column("Payment Term", "custom_is_advance"):
+		return
+	advance = set(frappe.get_all(
+		"Payment Term", filters={"name": ["in", list(terms)], "custom_is_advance": 1}, pluck="name"
+	))
+	for row in rows:
+		row.custom_is_advance = int(row.payment_term in advance)
 
 
 def advance_received(proforma):

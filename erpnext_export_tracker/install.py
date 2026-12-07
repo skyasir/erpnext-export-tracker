@@ -460,6 +460,30 @@ def get_custom_fields():
 				"module": MODULE,
 			},
 		],
+		# which terms are paid before the order: ticked on the term once, copied
+		# onto a proforma's schedule rows, where the ticked shares add up to the
+		# advance the proforma asks for
+		"Payment Term": [
+			{
+				"fieldname": "custom_is_advance",
+				"label": "Is Advance",
+				"fieldtype": "Check",
+				"insert_after": "mode_of_payment",
+				"description": "Paid before the order. A proforma asks for this share as its advance.",
+				"module": MODULE,
+			},
+		],
+		"Payment Schedule": [
+			{
+				"fieldname": "custom_is_advance",
+				"label": "Is Advance",
+				"fieldtype": "Check",
+				"insert_after": "payment_term",
+				"depends_on": "eval:doc.parenttype=='Proforma'",
+				"description": "Counts towards the advance required before the order",
+				"module": MODULE,
+			},
+		],
 		# the proforma row an order row came from -- the same job quotation_item
 		# does for a quotation, so one proforma can be ordered in parts
 		"Sales Order Item": [
