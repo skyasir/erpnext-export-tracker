@@ -1,5 +1,7 @@
 """End-to-end UAT for erpnext_export_tracker. Rolls everything back at the end."""
 
+import os
+
 import frappe
 from frappe.utils import add_days, flt, today
 
@@ -23,7 +25,7 @@ def expect_throw(label, fn):
 	check(label, False, "no exception raised")
 
 
-frappe.init(site="supreme.localhost")
+frappe.init(site=os.environ.get("SITE", "supreme.localhost"))
 frappe.connect()
 
 

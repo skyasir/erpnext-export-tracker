@@ -9,10 +9,12 @@ this fails.
 Runs in a transaction and rolls back.
 """
 
+import os
+
 import frappe
 from frappe.utils import add_days, today
 
-frappe.init(site="supreme.localhost")
+frappe.init(site=os.environ.get("SITE", "supreme.localhost"))
 frappe.connect()
 frappe.set_user("Administrator")
 
@@ -111,7 +113,6 @@ check("no proforma row is left in the order's table",
                     "where parenttype = 'Proforma'")[0][0] == 0)
 
 import json  # noqa: E402
-import os  # noqa: E402
 
 ERPNEXT_SOI = os.path.join(os.path.dirname(frappe.get_app_path("erpnext")), "erpnext",
                            "selling", "doctype", "sales_order_item",

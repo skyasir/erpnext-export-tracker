@@ -9,10 +9,12 @@ transaction and rolls back, so it leaves nothing behind.
     ../env/bin/python ../apps/erpnext_export_tracker/tests/test_client_flow_changes.py
 """
 
+import os
+
 import frappe
 from frappe.utils import add_days, today
 
-frappe.init(site="supreme.localhost")
+frappe.init(site=os.environ.get("SITE", "supreme.localhost"))
 frappe.connect()
 frappe.set_user("Administrator")
 
@@ -144,14 +146,18 @@ try:
 	check("an air consignment is not asked for container numbers or seals",
 	      [r["label"] for r in ship.requirements_for("Container Loaded")] == ["Container Loaded On"])
 	ship.mode = "Sea"
-	check("the seal requirement points at the Containers table",
-	      [r["fieldname"] for r in ship.requirements_for("Container Loaded")
-	       if "Seal" in r["label"]] == ["containers"])
+	seals = [r for r in ship.requirements_for("Container Loaded") if "Seal" in r["label"]]
+	check("the seal requirements point at the Containers table",
+	      seals and all(r["fieldname"] == "containers" for r in seals), seals)
+	check("one line seal blocks; a seal on every container is only advised",
+	      [r["blocking"] for r in seals] == [True, False], [r["blocking"] for r in seals])
 	ship.append("customs_brokers", {"broker_name": "First Clearing Agency", "role": "CHA"})
 	ship.append("customs_brokers", {"broker_name": "Second Forwarding Agency", "role": "Forwarder"})
 	ship.loading_date = today()
 	ship.save()
-	fema = frappe.get_print(SHIPMENT, ship.name, print_format="FEMA Declaration", doc=ship)
+	# printed from the saved record: printing a document object marks it as in
+	# print, and Frappe then ignores every later save of that object
+	fema = frappe.get_print(SHIPMENT, ship.name, print_format="FEMA Declaration")
 	check("the declarations print the first broker", "First Clearing Agency" in fema)
 	check("documents sent to the CHA default to the loading date",
 	      str(ship.cha_docs_sent_on) == today(), ship.cha_docs_sent_on)

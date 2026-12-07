@@ -1,4 +1,4 @@
-{%- set company_gstin = frappe.db.get_value("Address", doc.company_address, "gstin") if doc.company_address else "" -%}
+{%- set company_gstin = doc.get("company_gstin") or (frappe.db.get_value("Address", doc.company_address, "gstin") if doc.company_address and frappe.get_meta("Address").has_field("gstin") else "") -%}
 {%- set s = frappe.get_doc("Export Tracker Settings") -%}
 {%- set company = frappe.get_doc("Company", doc.company) -%}
 {%- set cur = doc.currency -%}

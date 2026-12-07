@@ -1,5 +1,7 @@
 """Round 2 UAT: the gaps left by uat_export.py. Rolls everything back."""
 
+import os
+
 import frappe
 from frappe.utils import add_days, today
 
@@ -23,7 +25,7 @@ def expect_throw(label, fn):
 	check(label, False, "no exception raised")
 
 
-frappe.init(site="supreme.localhost")
+frappe.init(site=os.environ.get("SITE", "supreme.localhost"))
 frappe.connect()
 
 
