@@ -1,9 +1,11 @@
 import frappe
 from frappe import _
 from frappe.model.mapper import get_mapped_doc
+from frappe.utils import flt, now_datetime, nowdate
 
 from erpnext.controllers.selling_controller import SellingController
 
+from erpnext_export_tracker.notifications import notify, role_users
 from erpnext_export_tracker.parties import copy_party, field_pairs, fill_parties
 from erpnext_export_tracker.selling_doctype import register as register_selling_doctype
 
@@ -106,6 +108,8 @@ class Proforma(SellingController):
 		self.set_final_destination()
 		self.set_bank_details()
 		self.validate_export_details()
+		self.set_advance_percent()
+		self.update_advance(save=False)
 
 	def on_submit(self):
 		self.set_status(update=True)
@@ -118,7 +122,113 @@ class Proforma(SellingController):
 		# checkbox does has to be repeated before the order is updated
 		fill_parties(self)
 		self.sync_buyer()
+		# the advance percentage can change on a submitted proforma
+		self.update_advance()
 		self.push_to_sales_order()
+
+	# ------------------------------------------------------------------
+	# advance before the order
+	# ------------------------------------------------------------------
+	def set_advance_percent(self):
+		"""Default the advance from the payment terms.
+
+		Terms rows whose name or description says "advance" are the part due
+		before the order; their shares add up to the percentage. A value
+		somebody typed is kept.
+		"""
+		if self.advance_percent or not self.get("payment_schedule"):
+			return
+		self.advance_percent = sum(
+			flt(row.invoice_portion)
+			for row in self.payment_schedule
+			if "advance" in f"{row.payment_term or ''} {row.description or ''}".lower()
+		)
+
+	def update_advance(self, save=True):
+		"""Required and received advance, and the status the order gate reads."""
+		total = flt(self.get("rounded_total") or self.grand_total)
+		self.advance_amount = flt(total * flt(self.advance_percent) / 100, 2)
+		self.advance_received = advance_received(self.name) if not self.is_new() else 0
+
+		if self.advance_received and self.advance_received >= self.advance_amount - 0.01:
+			status = "Fully Paid"
+		elif self.advance_received:
+			status = "Partially Paid"
+		elif self.advance_payment_status == "Requested":
+			status = "Requested"
+		else:
+			status = "Not Requested"
+		self.advance_payment_status = status
+
+		if save:
+			self.db_set(
+				{
+					"advance_amount": self.advance_amount,
+					"advance_received": self.advance_received,
+					"advance_payment_status": status,
+				},
+				update_modified=False,
+			)
+
+	def advance_pending(self):
+		"""What is still owed before the order may be raised; 0 when nothing is."""
+		# the export flow's rule; a domestic proforma is raised as before
+		if not self.is_export or not flt(self.advance_percent):
+			return 0
+		return max(flt(self.advance_amount) - flt(self.advance_received), 0)
+
+	@frappe.whitelist()
+	def mark_payment_requested(self):
+		"""The payment reminder went to the client."""
+		self.check_permission("write")
+		if self.advance_payment_status == "Not Requested":
+			self.db_set("advance_payment_status", "Requested", update_modified=False)
+		return self.advance_payment_status
+
+	@frappe.whitelist()
+	def notify_accounts(self, swift_copy, amount=None, remarks=None):
+		"""Export tells Accounts the money has arrived, with the SWIFT copy."""
+		self.check_permission("write")
+		if self.docstatus != 1:
+			frappe.throw(_("Submit the proforma first."))
+		if not swift_copy:
+			frappe.throw(_("Attach the SWIFT copy."))
+
+		self.db_set(
+			{
+				"swift_copy": swift_copy,
+				"payment_advice_amount": flt(amount) or None,
+				"payment_advised_on": now_datetime(),
+				"payment_advised_by": frappe.session.user,
+			},
+			update_modified=False,
+		)
+
+		amount_text = frappe.utils.fmt_money(flt(amount), currency=self.currency) if amount else ""
+		users = role_users(
+			frappe.db.get_single_value("Export Tracker Settings", "accounts_notification_role")
+			or "Accounts User"
+		)
+		notify(
+			users,
+			"Proforma",
+			self.name,
+			_("Payment received against {0} ({1}) {2}").format(self.name, self.customer_name, amount_text),
+			_("Please book the inward remittance and update the FYN screenshot and XAR No on the "
+			  "Payment Entry. SWIFT copy: {0}{1}").format(
+				frappe.utils.get_url(swift_copy),
+				("<br>" + frappe.utils.escape_html(remarks)) if remarks else "",
+			),
+		)
+		return len(users)
+
+	@frappe.whitelist()
+	def make_payment_entry(self):
+		"""Accounts books the advance against this proforma."""
+		frappe.has_permission("Payment Entry", "create", throw=True)
+		if self.docstatus != 1:
+			frappe.throw(_("Submit the proforma first."))
+		return make_advance_payment_entry(self)
 
 	def set_status(self, update=False):
 		status = {0: "Draft", 1: "Submitted", 2: "Cancelled"}[self.docstatus]
@@ -213,6 +323,8 @@ def make_sales_order(source_name, target_doc=None):
 	addressed to one, but a Sales Order cannot be: it books revenue.
 	"""
 
+	check_advance_received(source_name)
+
 	def postprocess(source, target):
 		target.custom_proforma_invoice = source.name
 		target.customer = source.customer or _convert_party_to_customer(source)
@@ -244,6 +356,105 @@ def make_sales_order(source_name, target_doc=None):
 	)
 
 	return target
+
+
+def advance_received(proforma):
+	"""Advance booked against a proforma, in the proforma's currency.
+
+	A receipt in the proforma's own currency counts as it is; one booked in
+	another currency is brought across through the company currency at the
+	proforma's rate.
+	"""
+	if not frappe.db.has_column("Payment Entry", "custom_proforma"):
+		return 0
+	currency, rate = frappe.db.get_value("Proforma", proforma, ["currency", "conversion_rate"])
+	total = 0
+	for pe in frappe.get_all(
+		"Payment Entry",
+		filters={"custom_proforma": proforma, "docstatus": 1, "payment_type": "Receive"},
+		fields=["paid_amount", "paid_from_account_currency", "base_paid_amount"],
+	):
+		if pe.paid_from_account_currency == currency:
+			total += flt(pe.paid_amount)
+		else:
+			total += flt(pe.base_paid_amount) / (flt(rate) or 1)
+	return flt(total, 2)
+
+
+def check_advance_received(proforma):
+	"""No order before the advance the payment terms ask for."""
+	doc = frappe.get_doc("Proforma", proforma)
+	doc.update_advance()
+	pending = doc.advance_pending()
+	if pending > 0:
+		frappe.throw(
+			_("The payment terms ask for a {0}% advance ({1}) before the order. {2} has been "
+			  "received, so {3} is still pending. Accounts has to book the payment against this "
+			  "proforma first.").format(
+				flt(doc.advance_percent),
+				frappe.utils.fmt_money(doc.advance_amount, currency=doc.currency),
+				frappe.utils.fmt_money(doc.advance_received, currency=doc.currency),
+				frappe.utils.fmt_money(pending, currency=doc.currency),
+			),
+			title=_("Advance not received"),
+		)
+
+
+def make_advance_payment_entry(pi):
+	"""An unallocated receipt from the customer, tied to the proforma.
+
+	There is no order to allocate it to yet; the receipt stays an advance on
+	the customer's account and is adjusted against the invoice later, the same
+	way any on-account advance is.
+	"""
+	from erpnext.accounts.doctype.payment_entry.payment_entry import (
+		get_bank_cash_account,
+		set_paid_amount_and_received_amount,
+	)
+	from erpnext.accounts.party import get_party_account
+	from erpnext.accounts.utils import get_account_currency
+
+	customer = pi.customer or _convert_party_to_customer(pi)
+	if pi.customer != customer:
+		pi.db_set("customer", customer, update_modified=False)
+
+	party_account = get_party_account("Customer", customer, pi.company)
+	party_currency = get_account_currency(party_account)
+	pending = pi.advance_pending() or flt(pi.payment_advice_amount) or flt(pi.grand_total)
+	# the pending amount is in the proforma's currency; the receipt is booked in
+	# the party account's
+	if party_currency != pi.currency:
+		pending = flt(pending * flt(pi.conversion_rate), 2)
+
+	bank = get_bank_cash_account(pi, None)
+
+	pe = frappe.new_doc("Payment Entry")
+	pe.payment_type = "Receive"
+	pe.company = pi.company
+	pe.posting_date = nowdate()
+	pe.reference_date = nowdate()
+	pe.party_type = "Customer"
+	pe.party = customer
+	pe.paid_from = party_account
+	pe.paid_from_account_currency = party_currency
+	pe.custom_proforma = pi.name
+	pe.custom_swift_copy = pi.swift_copy
+	pe.remarks = _("Advance against Proforma {0}").format(pi.name)
+	if bank:
+		pe.paid_to = bank.account
+		pe.paid_to_account_currency = bank.account_currency
+		pe.paid_amount, pe.received_amount = set_paid_amount_and_received_amount(
+			"Sales Order", party_currency, bank, pending, "Receive", None, pi
+		)
+	else:
+		pe.paid_amount = pending
+
+	pe.setup_party_account_field()
+	pe.set_missing_values()
+	if bank:
+		pe.set_exchange_rate()
+		pe.set_amounts()
+	return pe
 
 
 def _convert_party_to_customer(proforma):

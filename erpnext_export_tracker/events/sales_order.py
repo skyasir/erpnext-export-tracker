@@ -1,11 +1,25 @@
 import frappe
 from frappe import _
 
+from erpnext_export_tracker.notifications import notify, role_users
 from erpnext_export_tracker.parties import field_pairs
 
+from erpnext_export_tracker.export_tracker.doctype.export_readiness.export_readiness import (
+	start_readiness,
+)
 from erpnext_export_tracker.export_tracker.doctype.export_shipment.export_shipment import (
 	create_export_shipment,
 )
+from erpnext_export_tracker.export_tracker.doctype.proforma.proforma import (
+	check_advance_received,
+)
+
+
+def before_insert(doc, method=None):
+	"""An order from a proforma waits for the advance its payment terms ask
+	for, however the order is raised. An amendment is the same order again."""
+	if doc.get("custom_proforma_invoice") and not doc.amended_from:
+		check_advance_received(doc.custom_proforma_invoice)
 
 
 def after_insert(doc, method=None):
@@ -34,7 +48,11 @@ def on_submit(doc, method=None):
 	if not doc.get("custom_is_export"):
 		return
 
-	if frappe.db.exists("Export Shipment", {"sales_order": doc.name, "docstatus": ["<", 2]}):
+	existing = frappe.db.get_value(
+		"Export Shipment", {"sales_order": doc.name, "docstatus": ["<", 2]}, "name"
+	)
+	if existing:
+		after_approval(doc, existing)
 		return
 
 	shipment = create_export_shipment(doc.name)
@@ -58,6 +76,7 @@ def on_submit(doc, method=None):
 		shipment.db_set("buyer_same_as_consignee", 0, update_modified=False)
 
 	doc.db_set("custom_export_shipment", shipment.name, update_modified=False)
+	after_approval(doc, shipment.name)
 
 	frappe.msgprint(
 		_("Export Shipment {0} created.").format(
@@ -65,6 +84,29 @@ def on_submit(doc, method=None):
 		),
 		indicator="green",
 		alert=True,
+	)
+
+
+def after_approval(doc, shipment):
+	"""Submitting the order is its approval (2.5): the departments start on it
+	and Accounts learns whether it ships under LUT or with IGST (1.3.3)."""
+	start_readiness(doc, shipment)
+
+	export_under = frappe.db.get_value("Export Shipment", shipment, "export_under")
+	accounts_role = (
+		frappe.db.get_single_value("Export Tracker Settings", "accounts_notification_role")
+		or "Accounts User"
+	)
+	notify(
+		role_users(accounts_role),
+		"Sales Order",
+		doc.name,
+		_("Export order {0} ({1}) approved: shipping under {2}").format(
+			doc.name, doc.customer_name, export_under or _("LUT / IGST not stated")
+		),
+		_("Export Shipment {0}. Plan the e-invoice and GST return for {1}.").format(
+			shipment, export_under or _("the export type once it is confirmed")
+		),
 	)
 
 

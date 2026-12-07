@@ -24,17 +24,175 @@ def send_export_reminders():
 	blocks += bl_approval_pending()
 	blocks += production_update_overdue()
 	blocks += lc_deadlines()
+	blocks += advance_pending_before_order()
+	blocks += vessel_dates_due()
 	if sales_recipients:
 		send("Export Tracker: pending actions", blocks, sales_recipients)
 
-	closure_blocks = closure_pending(settings) + realisation_due(settings)
+	closure_blocks = (
+		remittance_not_booked() + closure_pending(settings) + realisation_due(settings)
+	)
 	if accounts_recipients:
 		send("Export Tracker: bank closure pending", closure_blocks, accounts_recipients)
+
+	if frappe.db.table_exists("Export Readiness"):
+		send_readiness_reminders(settings)
 
 
 # ----------------------------------------------------------------------
 # individual checks
 # ----------------------------------------------------------------------
+def advance_pending_before_order():
+	"""Export proformas waiting on their advance before the order (2.1.2)."""
+	if not frappe.db.has_column("Proforma", "advance_percent"):
+		return []
+	rows = frappe.get_all(
+		"Proforma",
+		filters={
+			"docstatus": 1,
+			"is_export": 1,
+			"advance_percent": [">", 0],
+			"sales_order": ["is", "not set"],
+		},
+		fields=["name", "customer_name", "currency", "advance_amount", "advance_received",
+		        "advance_payment_status", "transaction_date"],
+		limit=100,
+	)
+	rows = [r for r in rows if (r.advance_received or 0) < (r.advance_amount or 0) - 0.01]
+	if not rows:
+		return []
+	return [
+		table(
+			"Advance pending before the Sales Order",
+			["Proforma", "Customer", "Dated", "Advance", "Received", "Status"],
+			[
+				[
+					link("Proforma", r.name),
+					r.customer_name or "",
+					formatdate(r.transaction_date),
+					fmt_money(r.advance_amount, r.currency),
+					fmt_money(r.advance_received, r.currency),
+					r.advance_payment_status or "Not Requested",
+				]
+				for r in rows
+			],
+		)
+	]
+
+
+def remittance_not_booked(days=1):
+	"""Export sent Accounts a SWIFT copy and the receipt is still not booked."""
+	if not frappe.db.has_column("Proforma", "payment_advised_on"):
+		return []
+	rows = frappe.get_all(
+		"Proforma",
+		filters={
+			"docstatus": 1,
+			"payment_advised_on": ["<=", add_days(today(), -days)],
+			"advance_payment_status": ["!=", "Fully Paid"],
+		},
+		fields=["name", "customer_name", "currency", "payment_advice_amount", "payment_advised_on"],
+		limit=100,
+	)
+	if not rows:
+		return []
+	return [
+		table(
+			"Payment advised by Export, not yet booked",
+			["Proforma", "Customer", "Advised On", "Amount"],
+			[
+				[
+					link("Proforma", r.name),
+					r.customer_name or "",
+					formatdate(r.payment_advised_on),
+					fmt_money(r.payment_advice_amount, r.currency) if r.payment_advice_amount else "-",
+				]
+				for r in rows
+			],
+		)
+	]
+
+
+def vessel_dates_due():
+	"""3.3.4: the export desk updates ATD and ATA on the day they happen.
+
+	Once the estimated date has passed without the actual one, the shipment is
+	listed every day until it is entered.
+	"""
+	from erpnext_export_tracker.install import BL_APPROVAL_STATES
+
+	sailing = ["Container Loaded", "Shipped", *BL_APPROVAL_STATES, "Docs Submitted"]
+	departed = frappe.get_all(
+		"Export Shipment",
+		filters={"status": ["in", sailing], "etd": ["<", today()], "atd": ["is", "not set"]},
+		fields=["name", "customer_name", "etd", "vessel_flight_no"],
+		limit=100,
+	)
+	arrived = frappe.get_all(
+		"Export Shipment",
+		filters={"eta": ["<", today()], "ata": ["is", "not set"], "atd": ["is", "set"],
+		         "status": ["not in", ["Order Confirmed", "Indent Approved", "Freight Finalised"]]},
+		fields=["name", "customer_name", "eta", "vessel_flight_no"],
+		limit=100,
+	)
+	blocks = []
+	if departed:
+		blocks.append(table(
+			"ETD passed: enter the ATD",
+			["Shipment", "Customer", "Vessel / Flight", "ETD"],
+			[[link("Export Shipment", r.name), r.customer_name or "", r.vessel_flight_no or "",
+			  formatdate(r.etd)] for r in departed],
+		))
+	if arrived:
+		blocks.append(table(
+			"ETA passed: enter the ATA",
+			["Shipment", "Customer", "Vessel / Flight", "ETA"],
+			[[link("Export Shipment", r.name), r.customer_name or "", r.vessel_flight_no or "",
+			  formatdate(r.eta)] for r in arrived],
+		))
+	return blocks
+
+
+def send_readiness_reminders(settings):
+	"""Each department hears about its own orders: no timeline yet, or the
+	tentative date is close and the order is not ready (2.5.3)."""
+	from erpnext_export_tracker.notifications import role_users
+
+	days = settings.get("readiness_reminder_days") or 3
+	rows = frappe.get_all(
+		"Export Readiness",
+		filters={"status": ["!=", "Ready"]},
+		fields=["name", "export_shipment", "customer_name", "department", "role", "status",
+		        "tentative_ready_date", "creation"],
+		limit=500,
+	)
+	horizon = getdate(add_days(today(), days))
+	due = [
+		r for r in rows
+		if (not r.tentative_ready_date and getdate(r.creation) <= getdate(add_days(today(), -1)))
+		or (r.tentative_ready_date and getdate(r.tentative_ready_date) <= horizon)
+	]
+	by_role = {}
+	for r in due:
+		by_role.setdefault(r.role, []).append(r)
+	for role, items in by_role.items():
+		users = role_users(role)
+		if not users:
+			continue
+		send(
+			"Export Tracker: readiness to update",
+			[table(
+				"Update the tentative timeline and readiness",
+				["Readiness", "Shipment", "Customer", "Department", "Status", "Tentative Ready"],
+				[[link("Export Readiness", r.name), r.export_shipment, r.customer_name or "",
+				  r.department, r.status,
+				  formatdate(r.tentative_ready_date) if r.tentative_ready_date else "not given"]
+				 for r in items],
+			)],
+			users,
+		)
+
+
 def quotation_followup_due(settings):
 	days = settings.followup_reminder_days or 7
 	cutoff = add_days(today(), -days)

@@ -1,0 +1,52 @@
+{
+ "actions": [],
+ "creation": "2026-12-07 18:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "department",
+  "role",
+  "item_group"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Department",
+   "reqd": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "role",
+   "fieldtype": "Link",
+   "options": "Role",
+   "in_list_view": 1,
+   "label": "Notify Role",
+   "reqd": 1
+  },
+  {
+   "columns": 4,
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "options": "Item Group",
+   "in_list_view": 1,
+   "label": "Only for Item Group",
+   "description": "Blank: every export order. Otherwise only orders with an item in this group (or under it)."
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-07 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Export Tracker",
+ "name": "Export Department Rule",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

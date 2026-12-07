@@ -12,6 +12,9 @@ from erpnext_export_tracker.parties import copy_party, fill_parties
 from erpnext_export_tracker.export_tracker.doctype.export_country_profile.export_country_profile import (
 	get_profile,
 )
+from erpnext_export_tracker.export_tracker.doctype.export_readiness.export_readiness import (
+	readiness_summary,
+)
 
 # Order of the workflow states. Gates are expressed as "not before state X",
 # so the index of the current status is what matters.
@@ -57,6 +60,9 @@ LCL = "LCL"
 QUOTE_MIRROR = ["atd", "ata", "route", "transshipment_port", "destination_charges",
                 "special_country_charges"]
 ROUTE_BANK = "Through Bank"
+
+EXPORT_UNDER_LUT = "LUT (without IGST)"
+EXPORT_WITH_IGST = "Payment of IGST"
 ROUTE_LC = "Through Letter of Credit"
 
 
@@ -113,11 +119,14 @@ class ExportShipment(Document):
 				"currency",
 				"incoterm",
 				"grand_total",
+				"custom_proforma_invoice",
 			],
 			as_dict=True,
 		)
 		if not so:
 			return
+
+		self.set_payment_terms_from_proforma(so.custom_proforma_invoice)
 
 		self.customer = self.customer or so.customer
 		self.customer_name = self.customer_name or so.customer_name
@@ -133,6 +142,23 @@ class ExportShipment(Document):
 
 		if not self.consignee_name:
 			self.consignee_name = so.customer_name
+
+	def set_payment_terms_from_proforma(self, proforma):
+		"""The advance asked for and LUT or IGST come from the proforma; an
+		order raised without one reads India Compliance's export-with-GST flag."""
+		pi = (
+			frappe.db.get_value("Proforma", proforma, ["advance_percent", "export_under"], as_dict=True)
+			if proforma
+			else None
+		)
+		if pi and self.advance_percent is None:
+			self.advance_percent = pi.advance_percent
+		if not self.export_under:
+			if pi and pi.export_under:
+				self.export_under = pi.export_under
+			elif frappe.db.has_column("Sales Order", "is_export_with_gst"):
+				with_gst = frappe.db.get_value("Sales Order", self.sales_order, "is_export_with_gst")
+				self.export_under = EXPORT_WITH_IGST if with_gst else EXPORT_UNDER_LUT
 
 	def apply_country_profile(self):
 		"""Pull the destination's compliance rules.
@@ -371,6 +397,25 @@ class ExportShipment(Document):
 			{"targets": targets},
 			as_dict=True,
 		)
+		# the advance booked on the proforma before there was an order
+		for pe in self.proforma_advances():
+			rows.append(
+				frappe._dict(
+					payment_entry=pe.name,
+					posting_date=pe.posting_date,
+					reference_no=pe.reference_no,
+					reference_doctype="Sales Order",
+					reference_name=self.sales_order,
+					allocated_amount=pe.amount,
+				)
+			)
+		remittance = remittance_details([r.payment_entry for r in rows])
+
+		# a row listed before Accounts entered the XAR picks it up; one typed
+		# on the shipment is kept
+		for row in self.payments:
+			if row.payment_entry and not row.xar_no:
+				row.update(remittance.get(row.payment_entry, {}))
 
 		known = {r.payment_entry for r in self.payments if r.payment_entry}
 		added = 0
@@ -391,6 +436,8 @@ class ExportShipment(Document):
 					"sales_invoice": row.reference_name
 					if row.reference_doctype == "Sales Invoice"
 					else None,
+					# Accounts enters the XAR on the receipt itself
+					**remittance.get(row.payment_entry, {}),
 				},
 			)
 			known.add(row.payment_entry)
@@ -419,9 +466,10 @@ class ExportShipment(Document):
 				"Sales Order", self.sales_order, ["grand_total", "advance_paid"], as_dict=True
 			)
 			if so:
+				received = flt(so.advance_paid) + sum(flt(pe.amount) for pe in self.proforma_advances())
 				self.invoice_amount = so.grand_total
-				self.total_received = flt(so.advance_paid)
-				self.outstanding_amount = flt(so.grand_total) - flt(so.advance_paid)
+				self.total_received = received
+				self.outstanding_amount = flt(so.grand_total) - received
 
 		received = flt(self.total_received)
 		invoiced = flt(self.invoice_amount)
@@ -436,6 +484,41 @@ class ExportShipment(Document):
 		else:
 			self.payment_status = "Unpaid"
 			self.final_payment_date = None
+
+	def proforma_advances(self):
+		"""Receipts booked on the order's proforma that do not also name the
+		order -- those are already in the order's advance."""
+		if not self.sales_order or not frappe.db.has_column("Payment Entry", "custom_proforma"):
+			return []
+		proforma = frappe.db.get_value("Sales Order", self.sales_order, "custom_proforma_invoice")
+		if not proforma:
+			return []
+		return frappe.db.sql(
+			"""
+			select pe.name, pe.posting_date, pe.reference_no,
+			       if(pe.paid_from_account_currency = %(currency)s, pe.paid_amount,
+			          pe.base_paid_amount / %(rate)s) as amount
+			from `tabPayment Entry` pe
+			where pe.docstatus = 1 and pe.payment_type = 'Receive'
+			  and pe.custom_proforma = %(proforma)s
+			  and not exists (
+			    select 1 from `tabPayment Entry Reference` ref
+			    where ref.parent = pe.name and ref.reference_doctype = 'Sales Order'
+			      and ref.reference_name = %(order)s)
+			order by pe.posting_date, pe.name
+			""",
+			{
+				"proforma": proforma,
+				"order": self.sales_order,
+				"currency": self.currency,
+				"rate": flt(frappe.db.get_value("Sales Order", self.sales_order, "conversion_rate")) or 1,
+			},
+			as_dict=True,
+		)
+
+	def advance_required(self):
+		"""The advance the payment terms ask for before freight is booked."""
+		return flt(flt(self.invoice_amount) * flt(self.advance_percent) / 100, 2)
 
 	def stamp_management_signature(self):
 		if self.management_signed and not self.management_signed_by:
@@ -541,6 +624,20 @@ class ExportShipment(Document):
 			)
 
 		elif state == "Freight Finalised":
+			# 7.2: the advance comes before Freight & Booking
+			if flt(self.advance_percent):
+				out.append(
+					R(
+						_("Advance received ({0}% of the order)").format(flt(self.advance_percent)),
+						flt(self.total_received) >= self.advance_required() - 0.01,
+						"total_received",
+						hint=_("{0} of {1} received. Use Payment > Fetch Payments once Accounts "
+						       "has booked it.").format(
+							frappe.utils.fmt_money(self.total_received, currency=self.currency),
+							frappe.utils.fmt_money(self.advance_required(), currency=self.currency),
+						),
+					)
+				)
 			out.append(
 				R(
 					_("One CHA / forwarder quote marked as Selected"),
@@ -560,6 +657,23 @@ class ExportShipment(Document):
 
 		elif state == "Dispatch Planned":
 			out.append(R(_("Dispatch Planned On"), self.dispatch_plan_date, "dispatch_plan_date"))
+			# 2.5.3: each department notified on approval reports itself ready
+			if not self.is_new():
+				for row in readiness_summary(self.name):
+					out.append(
+						R(
+							_("{0} ready").format(row.department),
+							row.status == "Ready",
+							"production_status",
+							hint=_("{0}, tentatively ready {1}. See Connections > Readiness.").format(
+								_(row.status),
+								frappe.utils.formatdate(row.tentative_ready_date)
+								if row.tentative_ready_date
+								else _("(no date yet)"),
+							),
+							blocking=False,
+						)
+					)
 			if self.form_m_required:
 				out.append(R(_("Form M No"), self.form_m_no, "form_m_no"))
 				# the BA number is printed on the Form M, so the copy is what counts
@@ -990,6 +1104,20 @@ class ExportShipment(Document):
 # ----------------------------------------------------------------------
 # module level helpers
 # ----------------------------------------------------------------------
+def remittance_details(payment_entries):
+	"""XAR No and date Accounts entered on each receipt."""
+	if not payment_entries or not frappe.db.has_column("Payment Entry", "custom_xar_no"):
+		return {}
+	return {
+		pe.name: {k: v for k, v in (("xar_no", pe.custom_xar_no), ("xar_date", pe.custom_xar_date)) if v}
+		for pe in frappe.get_all(
+			"Payment Entry",
+			filters={"name": ["in", payment_entries]},
+			fields=["name", "custom_xar_no", "custom_xar_date"],
+		)
+	}
+
+
 def requirement(label, ok, fieldname=None, hint=None, blocking=True):
 	return {
 		"label": label,

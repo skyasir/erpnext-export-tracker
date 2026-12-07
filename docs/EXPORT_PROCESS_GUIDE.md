@@ -78,6 +78,8 @@ Do this once. Everything afterwards depends on it.
 | | XAR Pending Days After Full Payment | Default 7 |
 | | EBRC Pending Days After XAR | Default 15 |
 | | Realisation Period (Months) | Default 9 — drives the realisation clock in the ageing report |
+| Sales Order Approval | Departments to Notify | One row per department: its name, the role whose users are notified, and optionally an item group (blank = every export order; otherwise only orders holding an item in that group or under it) |
+| | Readiness Reminder Days Before Tentative Date | Default 3 |
 
 **Anything left blank here simply prints blank on the documents.** Fill the
 exporter and banker blocks before issuing a real export invoice.
@@ -365,11 +367,48 @@ was originally quoted.
 ## Part 4 — Finalisation
 
 ### Step 4.1 — Proforma invoice
-**Who:** Sales User · **Where:** the Quotation → *Create → Sales Order*, then print
+**Who:** Sales User · **Where:** the Quotation → *Create → Proforma*
 
-Create the Sales Order from the accepted Quotation, then print it with the
-**Proforma** format. It carries the exporter block, banker block,
-consignee/buyer, terms and the full charge build-up.
+Create the Proforma from the accepted Quotation, fill the export details and
+choose **Export Under**: *LUT (without IGST)* or *Payment of IGST*. Accounts is
+told which one when the Sales Order is submitted. Submit the Proforma and send
+it to the client.
+
+**The advance before the order.** On the *Terms* tab, **Advance Required
+Before Order (%)** is filled from the payment-terms rows whose name or
+description says *Advance*. For example, a *30% Advance* row gives 30%, and
+*100% Advance* gives 100%. You can change the percentage, even after the
+Proforma is submitted. 0 means the order can be raised straight away, e.g. for
+LC or against-documents terms.
+
+While an advance is pending, the Proforma shows the amount and offers
+*Payment* buttons instead of *Create → Sales Order*:
+
+1. **Payment → Payment Reminder** (Export). Opens an email to the client with
+   the amount pending and the Proforma attached. The advance status becomes
+   *Requested*.
+2. **Payment → Notify Accounts (SWIFT)** (Export). When the client sends the
+   SWIFT copy, attach it here with the amount. Everyone with the *Notify
+   Accounts Role* gets a notification with the SWIFT copy.
+3. **Create → Payment Entry** (Accounts). Raises the receipt from the client
+   for the pending advance, already linked to the Proforma and carrying the
+   SWIFT copy. Book the inward remittance and fill **FYN Screenshot**, **XAR
+   No** and **XAR Date** under *Export Remittance*.
+
+> **Gate:** a receipt in a foreign currency cannot be submitted until the FYN
+> screenshot and XAR No are filled in. Receipts in the company's own currency
+> are not affected.
+
+Once the receipt is submitted, the Proforma's **Advance Received** updates and
+its status becomes *Fully Paid*. Only then does *Create → Sales Order* appear.
+
+> **Gate:** raising the order any other way while the advance is pending is
+> refused with the amount still owed. Domestic Proformas, and export Proformas
+> with no advance term, are not held.
+
+If Accounts has not booked a SWIFT copy the day after it was sent, it appears
+in their daily mail. Proformas still waiting on their advance appear in the
+export desk's mail.
 
 ### Step 4.2 — Order confirmation details
 On the Sales Order, confirm and complete:
@@ -394,6 +433,12 @@ Attach the customer's purchase order to the Sales Order.
 3. fills pre-carriage, place of receipt, port of loading and country of origin from Settings
 4. ticks **Insurance Applicable** automatically if the Incoterm is CIF or CIP
 5. writes the shipment name back into **Export Shipment** on the Sales Order
+6. treats the submission as the order's **approval**: every department listed
+   under *Settings → Sales Order Approval* that matches the order gets an
+   **Export Readiness** record and a notification (see Part 5b)
+7. tells Accounts whether the order ships under **LUT** or with **payment of
+   IGST**, so they can plan the e-invoice and GST return
+8. copies the Proforma's advance percentage onto the shipment (see Step 6.4)
 
 The Sales Order form now shows an indicator with the shipment's live status, and
 a *Create → Export Indent* button. There is no *Create → Export Shipment*: the
@@ -465,6 +510,25 @@ weekly reminder both read — and the full history stays in **Weekly Updates**.
 If a shipment that is still moving has no update in the last seven days, it turns
 up in the daily *"Weekly production update overdue"* mail.
 
+### Department readiness
+**Who:** each department named in Settings (Production, Procurement, ...) ·
+**Where:** *Export Tracker → Export Readiness*, or the shipment's *Connections →
+Readiness*
+
+When the order is approved, each department gets its own **Export Readiness**
+record:
+
+1. Enter the **Tentative Ready Date** and move the readiness to *In Progress*.
+   Moving past *Pending* without a date is refused.
+2. Change the date whenever the timeline moves.
+3. Set *Nearing Ready* as the order comes together, then *Ready*. *Ready* stamps
+   **Ready On**. The export desk is notified at both steps.
+
+A department whose record has no date a day after approval, or whose tentative
+date is within the reminder days, gets a daily reminder for its own orders. The
+shipment's *Dispatch Planned* step lists each department still not ready, as a
+to-do rather than a gate.
+
 ---
 
 ## Part 6 — Freight and CHA comparison
@@ -520,6 +584,13 @@ per container, size filled in, number blank) when that table is still empty.
 
 ### Step 6.4 — Advance
 *Actions → Finalise Freight*. Status → **Freight Finalised**.
+
+> **Gate:** when the Proforma asked for an advance, **Advance Before Freight
+> (%)** on the *Payment* tab holds that percentage. Freight cannot be finalised
+> until that share of the order has been received, so a *100% advance* order is
+> fully paid before Freight & Booking. An advance booked on the Proforma counts
+> towards it, and *Payment → Fetch Payments* lists it with the XAR from the
+> receipt.
 
 ---
 
@@ -842,7 +913,7 @@ will not block the save, but it stays on the panel until it is done.
 | Port Code | needed again at bank submission |
 | Let Export Order Date | when LEO is granted |
 | Shipping Bill Copy | the filed document |
-| ETD / ETA / ATD / ATA, Vessel / Flight No | on the Overview tab |
+| ETD / ETA / ATD / ATA, Vessel / Flight No | on the Overview tab. Enter the ATD and ATA on the day they happen. Once the ETD or ETA has passed without them, the shipment appears in the daily mail until they are entered |
 
 The customs **Examination Report** is attached on its row in the pre-shipment
 document list.
