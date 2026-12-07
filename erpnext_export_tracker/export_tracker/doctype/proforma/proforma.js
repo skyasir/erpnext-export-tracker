@@ -36,6 +36,19 @@ frappe.ui.form.on("Proforma", {
 		frm.__destination = frm.doc.destination_country;
 	},
 
+	// Show the default bank details on a new proforma; any of them can be changed
+	onload_post_render(frm) {
+		if (!frm.is_new()) return;
+		frappe.call({
+			method: "erpnext_export_tracker.export_tracker.doctype.proforma"
+				+ ".proforma.get_default_bank_details",
+		}).then((r) => {
+			for (const [fieldname, value] of Object.entries(r.message || {})) {
+				if (value && !frm.doc[fieldname]) frm.set_value(fieldname, value);
+			}
+		});
+	},
+
 	// Final Destination and Country of Final Destination follow the destination
 	// country. Mirrors set_final_destination() in the
 	// controller: a blank, or the previous country's name, is replaced; a

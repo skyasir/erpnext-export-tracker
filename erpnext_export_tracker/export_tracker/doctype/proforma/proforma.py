@@ -24,6 +24,30 @@ EXPORT_FIELDS = {
 }
 
 
+# Proforma field -> Export Tracker Settings field that supplies its default
+BANK_FIELDS = {
+	"custom_bank_name": "banker_name",
+	"custom_bank_address": "banker_address",
+	"custom_bank_account_no": "bank_account_no",
+	"custom_ifsc_code": "ifsc_code",
+	"custom_swift_code": "swift_code",
+}
+
+
+def _default_bank_details():
+	return {
+		field: frappe.db.get_single_value("Export Tracker Settings", source)
+		for field, source in BANK_FIELDS.items()
+	}
+
+
+@frappe.whitelist()
+def get_default_bank_details():
+	"""For a new form. Sales users raise proformas but cannot open the settings."""
+	frappe.has_permission("Proforma", "create", throw=True)
+	return _default_bank_details()
+
+
 class Proforma(SellingController):
 	"""A proforma is a Sales Order that has not been agreed yet.
 
@@ -80,6 +104,7 @@ class Proforma(SellingController):
 		fill_parties(self)
 		self.sync_buyer()
 		self.set_final_destination()
+		self.set_bank_details()
 		self.validate_export_details()
 
 	def on_submit(self):
@@ -117,6 +142,12 @@ class Proforma(SellingController):
 		for field in ("final_destination", "country_of_final_destination"):
 			if not self.get(field) or self.get(field).upper() == previous:
 				self.set(field, country)
+
+	def set_bank_details(self):
+		"""Fill any blank bank field from the settings; typed values are kept."""
+		for field, value in _default_bank_details().items():
+			if not self.get(field):
+				self.set(field, value)
 
 	def sync_buyer(self):
 		if self.is_export and self.buyer_same_as_consignee:
