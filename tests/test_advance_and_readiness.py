@@ -146,7 +146,7 @@ try:
 	check("advance % comes from the payment terms rows named Advance", flt(pi.advance_percent) == 30,
 	      pi.advance_percent)
 	check("advance required is 30% of the total", flt(pi.advance_amount) == 300, pi.advance_amount)
-	check("nothing received yet", flt(pi.advance_received) == 0 and pi.advance_pending() == 300)
+	check("nothing received yet", flt(pi.advance_paid) == 0 and pi.advance_pending() == 300)
 
 	from erpnext_export_tracker.export_tracker.doctype.proforma.proforma import make_sales_order
 
@@ -200,7 +200,7 @@ try:
 
 	pi.reload()
 	check("one instalment leaves it Partially Paid", pi.advance_payment_status == "Partially Paid"
-	      and flt(pi.advance_received) == 100, (pi.advance_payment_status, pi.advance_received))
+	      and flt(pi.advance_paid) == in_party_currency(100), (pi.advance_payment_status, pi.advance_paid))
 	throws("the order still waits for the rest", lambda: make_sales_order(pi.name))
 
 	first = pe
@@ -221,7 +221,10 @@ try:
 	receipts = [first, pe]
 
 	pi.reload()
-	check("the proforma sees the advance", flt(pi.advance_received) == 300, pi.advance_received)
+	check("the proforma shows it as Advance Paid, in the debtors account currency, as an order does",
+	      flt(pi.advance_paid) == in_party_currency(300)
+	      and pi.party_account_currency == pe.paid_from_account_currency,
+	      (pi.advance_paid, pi.party_account_currency))
 	check("advance status is Fully Paid", pi.advance_payment_status == "Fully Paid")
 
 	# ------------------------------------------------------------ 2.1.3 / 2.5 / 1.3.3

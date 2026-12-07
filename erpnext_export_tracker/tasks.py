@@ -53,11 +53,15 @@ def advance_pending_before_order():
 			"advance_percent": [">", 0],
 			"status": ["not in", ["Partially Ordered", "Ordered"]],
 		},
-		fields=["name", "customer_name", "currency", "advance_amount", "advance_received",
+		fields=["name", "customer_name", "currency", "advance_amount",
 		        "advance_payment_status", "transaction_date"],
 		limit=100,
 	)
-	rows = [r for r in rows if (r.advance_received or 0) < (r.advance_amount or 0) - 0.01]
+	from erpnext_export_tracker.export_tracker.doctype.proforma.proforma import advance_received
+
+	for r in rows:
+		r.received = advance_received(r.name)
+	rows = [r for r in rows if r.received < (r.advance_amount or 0) - 0.01]
 	if not rows:
 		return []
 	return [
@@ -70,7 +74,7 @@ def advance_pending_before_order():
 					r.customer_name or "",
 					formatdate(r.transaction_date),
 					fmt_money(r.advance_amount, r.currency),
-					fmt_money(r.advance_received, r.currency),
+					fmt_money(r.received, r.currency),
 					r.advance_payment_status or "Not Requested",
 				]
 				for r in rows

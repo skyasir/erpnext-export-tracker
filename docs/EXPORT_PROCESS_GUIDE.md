@@ -408,7 +408,8 @@ filled, and the gap is booked as exchange gain or loss.
 > screenshot and XAR No are filled in. Receipts in the company's own currency
 > are not affected.
 
-Once the receipt is submitted, the Proforma's **Advance Received** updates and
+Once the receipt is submitted, the Proforma's **Advance Paid** updates (in the
+debtors account's currency, as on a Sales Order) and
 its status becomes *Fully Paid*. Only then does *Create → Sales Order* appear.
 
 **Ordering in parts.** A Proforma can become several Sales Orders, the same

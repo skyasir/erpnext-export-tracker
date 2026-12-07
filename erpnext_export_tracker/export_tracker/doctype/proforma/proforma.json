@@ -103,7 +103,6 @@
   "base_rounding_adjustment",
   "base_rounded_total",
   "section_break_efew",
-  "advance_paid",
   "additional_discount_section",
   "apply_discount_on",
   "base_discount_amount",
@@ -150,7 +149,7 @@
   "advance_percent",
   "advance_amount",
   "column_break_advance",
-  "advance_received",
+  "advance_paid",
   "advance_payment_status",
   "payment_advice_section",
   "swift_copy",
@@ -1094,14 +1093,14 @@
   {
    "fieldname": "advance_paid",
    "fieldtype": "Currency",
-   "hidden": 1,
    "hide_days": 1,
    "hide_seconds": 1,
    "label": "Advance Paid",
    "no_copy": 1,
    "options": "party_account_currency",
    "print_hide": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "From submitted Payment Entries that name this proforma, in the debtors account currency, as on a Sales Order"
   },
   {
    "collapsible": 1,
@@ -2409,16 +2408,6 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "advance_received",
-   "fieldtype": "Currency",
-   "label": "Advance Received",
-   "options": "currency",
-   "read_only": 1,
-   "allow_on_submit": 1,
-   "no_copy": 1,
-   "description": "From submitted Payment Entries that name this proforma"
-  },
-  {
    "fieldname": "payment_advice_section",
    "fieldtype": "Section Break",
    "label": "Payment Advice to Accounts",
@@ -2482,7 +2471,7 @@
    "link_fieldname": "custom_proforma"
   }
  ],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-08 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Proforma",

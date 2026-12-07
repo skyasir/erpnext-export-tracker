@@ -148,15 +148,29 @@ class Proforma(SellingController):
 			if "advance" in f"{row.payment_term or ''} {row.description or ''}".lower()
 		)
 
+	def onload(self):
+		super().onload()
+		# the banner and the order button read this; Advance Paid is in the
+		# debtors account's currency, the requirement in the proforma's
+		self.set_onload("advance_pending", self.advance_pending())
+
 	def update_advance(self, save=True):
-		"""Required and received advance, and the status the order gate reads."""
+		"""Required and paid advance, and the status the order gate reads.
+
+		Advance Paid is set as ERPNext sets it on a Sales Order: the receipts'
+		total in the debtors account's currency, which also becomes the party
+		account currency. The gate compares in the proforma's own currency.
+		"""
 		total = flt(self.get("rounded_total") or self.grand_total)
 		self.advance_amount = flt(total * flt(self.advance_percent) / 100, 2)
-		self.advance_received = advance_received(self.name) if not self.is_new() else 0
+		self.advance_paid, account_currency = (0, None) if self.is_new() else advance_paid(self.name)
+		if account_currency:
+			self.party_account_currency = account_currency
+		received = self.received_in_own_currency()
 
-		if self.advance_received and self.advance_received >= self.advance_amount - 0.01:
+		if received and received >= self.advance_amount - 0.01:
 			status = "Fully Paid"
-		elif self.advance_received:
+		elif received:
 			status = "Partially Paid"
 		elif self.advance_payment_status == "Requested":
 			status = "Requested"
@@ -168,17 +182,21 @@ class Proforma(SellingController):
 			self.db_set(
 				{
 					"advance_amount": self.advance_amount,
-					"advance_received": self.advance_received,
+					"advance_paid": self.advance_paid,
+					"party_account_currency": self.party_account_currency,
 					"advance_payment_status": status,
 				},
 				update_modified=False,
 			)
 
+	def received_in_own_currency(self):
+		return 0 if self.is_new() else advance_received(self.name)
+
 	def advance_pending(self):
 		"""What is still owed before the order may be raised; 0 when nothing is."""
 		if not flt(self.advance_percent):
 			return 0
-		return max(flt(self.advance_amount) - flt(self.advance_received), 0)
+		return max(flt(self.advance_amount) - self.received_in_own_currency(), 0)
 
 	@frappe.whitelist()
 	def mark_payment_requested(self):
@@ -384,6 +402,21 @@ def make_sales_order(source_name, target_doc=None):
 	return target
 
 
+def advance_paid(proforma):
+	"""Advance Paid as ERPNext keeps it on an order: the receipts in the
+	debtors account's currency, and that currency."""
+	if not frappe.db.has_column("Payment Entry", "custom_proforma"):
+		return 0, None
+	rows = frappe.get_all(
+		"Payment Entry",
+		filters={"custom_proforma": proforma, "docstatus": 1, "payment_type": "Receive"},
+		fields=["paid_amount", "paid_from_account_currency"],
+	)
+	if not rows:
+		return 0, None
+	return flt(sum(flt(r.paid_amount) for r in rows), 2), rows[0].paid_from_account_currency
+
+
 def advance_received(proforma):
 	"""Advance booked against a proforma, in the proforma's currency.
 
@@ -478,7 +511,7 @@ def check_advance_received(proforma):
 			  "proforma first.").format(
 				flt(doc.advance_percent),
 				frappe.utils.fmt_money(doc.advance_amount, currency=doc.currency),
-				frappe.utils.fmt_money(doc.advance_received, currency=doc.currency),
+				frappe.utils.fmt_money(doc.received_in_own_currency(), currency=doc.currency),
 				frappe.utils.fmt_money(pending, currency=doc.currency),
 			),
 			title=_("Advance not received"),

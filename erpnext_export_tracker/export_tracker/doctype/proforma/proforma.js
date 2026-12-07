@@ -78,11 +78,10 @@ frappe.ui.form.on("Proforma", {
 	},
 });
 
-// Mirrors Proforma.advance_pending(): the order waits for the advance the
-// payment terms ask for
+// Proforma.advance_pending(), sent with the form: the order waits for the
+// advance the payment terms ask for
 function advance_pending(frm) {
-	if (!flt(frm.doc.advance_percent)) return 0;
-	return Math.max(flt(frm.doc.advance_amount) - flt(frm.doc.advance_received), 0);
+	return flt(frm.doc.__onload?.advance_pending);
 }
 
 // 2.1.2: remind the client before the order, by email from the proforma

@@ -64,9 +64,9 @@ def refresh_proforma(doc):
 	if not doc.get("custom_proforma"):
 		return
 	proforma = frappe.get_doc("Proforma", doc.custom_proforma)
-	before = flt(proforma.advance_received)
+	was_pending = proforma.advance_pending() > 0
 	proforma.update_advance()
-	if doc.docstatus == 1 and proforma.advance_pending() <= 0 and before < flt(proforma.advance_amount):
+	if doc.docstatus == 1 and was_pending and proforma.advance_pending() <= 0:
 		frappe.msgprint(
 			_("The advance on Proforma {0} is now received; the Sales Order can be raised.").format(
 				frappe.utils.get_link_to_form("Proforma", proforma.name)
