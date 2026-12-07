@@ -267,7 +267,8 @@
   "title",
   "column_break_yvzv",
   "inter_company_order_reference",
-  "party_account_currency"
+  "party_account_currency",
+  "connections_tab"
  ],
  "fields": [
   {
@@ -2469,6 +2470,12 @@
    "read_only": 1,
    "allow_on_submit": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "grid_page_length": 50,
@@ -2481,7 +2488,7 @@
    "link_fieldname": "custom_proforma_invoice"
   }
  ],
- "modified": "2026-12-07 19:00:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Proforma",
