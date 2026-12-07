@@ -402,9 +402,9 @@ def check_advance_received(proforma):
 def make_advance_payment_entry(pi):
 	"""An unallocated receipt from the customer, tied to the proforma.
 
-	There is no order to allocate it to yet; the receipt stays an advance on
-	the customer's account and is adjusted against the invoice later, the same
-	way any on-account advance is.
+	There is no order to allocate it to yet, so the receipt stays an advance
+	on the customer's account. Submitting the Sales Order raised from the
+	proforma links it to that order (events.sales_order.link_proforma_advances).
 	"""
 	from erpnext.accounts.doctype.payment_entry.payment_entry import (
 		get_bank_cash_account,

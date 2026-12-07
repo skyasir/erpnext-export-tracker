@@ -208,8 +208,20 @@ try:
 	so.insert()
 	check("the Sales Order is raised once the advance is in", bool(so.name))
 	so.submit()
+	pe.reload()
+	check("the advance now references the order",
+	      [(r.reference_doctype, r.reference_name, flt(r.allocated_amount)) for r in pe.references]
+	      == [("Sales Order", so.name, flt(pe.paid_amount))],
+	      [(r.reference_doctype, r.reference_name, r.allocated_amount) for r in pe.references])
+	check("nothing of it is left unallocated", flt(pe.unallocated_amount) == 0, pe.unallocated_amount)
+	check("the order counts it as Advance Paid",
+	      flt(frappe.db.get_value("Sales Order", so.name, "advance_paid")) == flt(pe.paid_amount))
+	pi.reload()
+	check("the proforma still sees the advance", pi.advance_payment_status == "Fully Paid")
 	shipment = frappe.get_doc("Export Shipment", frappe.db.get_value("Sales Order", so.name,
 	                                                                  "custom_export_shipment"))
+	check("the shipment counts the advance once", flt(shipment.total_received) == flt(pe.paid_amount),
+	      shipment.total_received)
 	check("the shipment knows the order ships with IGST", shipment.export_under == "Payment of IGST",
 	      shipment.export_under)
 	check("the shipment carries the advance %", flt(shipment.advance_percent) == 30)

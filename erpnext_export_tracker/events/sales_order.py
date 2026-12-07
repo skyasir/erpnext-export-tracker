@@ -1,5 +1,6 @@
 import frappe
 from frappe import _
+from frappe.utils import flt
 
 from erpnext_export_tracker.notifications import notify, role_users
 from erpnext_export_tracker.parties import field_pairs
@@ -45,6 +46,8 @@ def after_insert(doc, method=None):
 
 def on_submit(doc, method=None):
 	"""Tick Is Export on a Sales Order and submitting it opens the shipment."""
+	link_proforma_advances(doc)
+
 	if not doc.get("custom_is_export"):
 		return
 
@@ -81,6 +84,104 @@ def on_submit(doc, method=None):
 	frappe.msgprint(
 		_("Export Shipment {0} created.").format(
 			frappe.utils.get_link_to_form("Export Shipment", shipment.name)
+		),
+		indicator="green",
+		alert=True,
+	)
+
+
+def link_proforma_advances(so):
+	"""Move the proforma's advance receipts onto the order it became.
+
+	Until there is an order the advance sits on the customer's account,
+	unallocated. Once the order is submitted it becomes a standard advance
+	against that order -- it shows in the receipt's Payment References, counts
+	in the order's Advance Paid, and Get Advances on the invoice picks it up.
+	This is the same reconciliation ERPNext runs when an invoice adjusts an
+	advance. A failure here is reported, never allowed to block the order.
+	"""
+	proforma = so.get("custom_proforma_invoice")
+	if not proforma or not frappe.db.has_column("Payment Entry", "custom_proforma"):
+		return
+
+	receipts = frappe.get_all(
+		"Payment Entry",
+		filters={
+			"custom_proforma": proforma,
+			"docstatus": 1,
+			"payment_type": "Receive",
+			"party_type": "Customer",
+			"party": so.customer,
+			"unallocated_amount": [">", 0],
+		},
+		fields=["name", "paid_from", "unallocated_amount"],
+		order_by="posting_date, name",
+	)
+	if not receipts:
+		return
+
+	# the receipt is in the debtors account's currency, so the order's total is
+	# taken in that currency too
+	in_company_currency = so.party_account_currency == frappe.get_cached_value(
+		"Company", so.company, "default_currency"
+	)
+	order_total = flt(so.base_rounded_total or so.base_grand_total) if in_company_currency else flt(
+		so.rounded_total or so.grand_total
+	)
+	room = order_total - flt(so.advance_paid)
+	precision = frappe.get_precision("Payment Entry", "unallocated_amount")
+
+	entries = []
+	for pe in receipts:
+		allocated = flt(min(flt(pe.unallocated_amount), room), precision)
+		if allocated <= 0:
+			break
+		room -= allocated
+		entries.append(
+			frappe._dict(
+				{
+					"voucher_type": "Payment Entry",
+					"voucher_no": pe.name,
+					"voucher_detail_no": None,
+					"against_voucher_type": "Sales Order",
+					"against_voucher": so.name,
+					"account": pe.paid_from,
+					"party_type": "Customer",
+					"party": so.customer,
+					"is_advance": "Yes",
+					"dr_or_cr": "credit_in_account_currency",
+					"unadjusted_amount": flt(pe.unallocated_amount),
+					"allocated_amount": allocated,
+					"precision": precision,
+					"grand_total": order_total,
+					"outstanding_amount": order_total,
+				}
+			)
+		)
+	if not entries:
+		return
+
+	from erpnext.accounts.utils import reconcile_against_document
+
+	frappe.db.savepoint("link_proforma_advances")
+	try:
+		reconcile_against_document(entries)
+	except Exception:
+		frappe.db.rollback(save_point="link_proforma_advances")
+		frappe.clear_last_message()
+		frappe.log_error(f"Linking proforma {proforma} advances to {so.name}")
+		frappe.msgprint(
+			_("The advance on Proforma {0} could not be linked to this order automatically. "
+			  "Accounts can still adjust it on the invoice with Get Advances Received.").format(proforma),
+			indicator="orange",
+		)
+		return
+
+	# the reconciliation wrote Advance Paid straight to the row
+	so.advance_paid = frappe.db.get_value("Sales Order", so.name, "advance_paid")
+	frappe.msgprint(
+		_("Advance {0} from Proforma {1} linked to this order.").format(
+			", ".join(e.voucher_no for e in entries), proforma
 		),
 		indicator="green",
 		alert=True,

@@ -407,6 +407,17 @@ its status becomes *Fully Paid*. Only then does *Create → Sales Order* appear.
 > domestic. Only a Proforma with no advance term (0%) goes straight to the
 > order.
 
+Until there is an order, the receipt sits on the client's account as an
+unallocated advance; it cannot name the Proforma in its *Payment References*,
+because ERPNext only accepts orders and invoices there. When the Sales Order
+raised from the Proforma is **submitted**, the receipt is linked to it
+automatically: the order appears in the receipt's *Payment References*, the
+order's **Advance Paid** shows the amount, and *Get Advances Received* on the
+export invoice picks it up. This works for every Sales Order raised from a
+Proforma, export or domestic. If the link cannot be made, the order still
+submits, with an orange message, and Accounts adjust the advance on the
+invoice as usual.
+
 If Accounts has not booked a SWIFT copy the day after it was sent, it appears
 in their daily mail. Proformas still waiting on their advance appear in the
 export desk's mail.
