@@ -198,6 +198,13 @@
   "goods_description",
   "column_break_goods",
   "special_requirements",
+  "custom_tab_bank_details",
+  "custom_bank_name",
+  "custom_bank_address",
+  "custom_column_break_bank",
+  "custom_bank_account_no",
+  "custom_ifsc_code",
+  "custom_swift_code",
   "more_info",
   "quotation",
   "sales_order",
@@ -1788,6 +1795,40 @@
    "label": "Special Requirements"
   },
   {
+   "fieldname": "custom_tab_bank_details",
+   "fieldtype": "Tab Break",
+   "label": "Bank Details"
+  },
+  {
+   "fieldname": "custom_bank_name",
+   "fieldtype": "Data",
+   "label": "Bank Name"
+  },
+  {
+   "fieldname": "custom_bank_address",
+   "fieldtype": "Small Text",
+   "label": "Bank Address"
+  },
+  {
+   "fieldname": "custom_column_break_bank",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "custom_bank_account_no",
+   "fieldtype": "Data",
+   "label": "A/C No"
+  },
+  {
+   "fieldname": "custom_ifsc_code",
+   "fieldtype": "Data",
+   "label": "IFSC Code"
+  },
+  {
+   "fieldname": "custom_swift_code",
+   "fieldtype": "Data",
+   "label": "SWIFT Code"
+  },
+  {
    "collapsible": 1,
    "collapsible_depends_on": "project",
    "fieldname": "more_info",
@@ -2338,7 +2379,7 @@
    "link_fieldname": "custom_proforma_invoice"
   }
  ],
- "modified": "2026-11-20 11:23:39.025997",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Proforma",

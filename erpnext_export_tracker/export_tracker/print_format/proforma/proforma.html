@@ -102,11 +102,16 @@
 	</tr>
 	<tr>
 		<td colspan="6">
-			<span class="b">OUR BANKERS: {{ txt(s.banker_name) }}</span>
-			{% if s.banker_address %} | Address: {{ s.banker_address | replace("\n", " ") }}{% endif %}
-			{% if s.bank_account_no %} | A/C No.: {{ s.bank_account_no }}{% endif %}
-			{% if s.ifsc_code %} | IFSC: {{ s.ifsc_code }}{% endif %}
-			{% if s.swift_code %} | SWIFT: {{ s.swift_code }}{% endif %}
+			{%- set bank_name = doc.custom_bank_name or s.banker_name -%}
+			{%- set bank_address = doc.custom_bank_address or s.banker_address -%}
+			{%- set bank_account_no = doc.custom_bank_account_no or s.bank_account_no -%}
+			{%- set ifsc_code = doc.custom_ifsc_code or s.ifsc_code -%}
+			{%- set swift_code = doc.custom_swift_code or s.swift_code -%}
+			<span class="b">OUR BANKERS: {{ txt(bank_name) }}</span>
+			{% if bank_address %} | Address: {{ bank_address | replace("\n", " ") }}{% endif %}
+			{% if bank_account_no %} | A/C No.: {{ bank_account_no }}{% endif %}
+			{% if ifsc_code %} | IFSC: {{ ifsc_code }}{% endif %}
+			{% if swift_code %} | SWIFT: {{ swift_code }}{% endif %}
 		</td>
 	</tr>
 
