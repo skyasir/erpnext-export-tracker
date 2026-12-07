@@ -460,6 +460,20 @@ def get_custom_fields():
 				"module": MODULE,
 			},
 		],
+		# the proforma row an order row came from -- the same job quotation_item
+		# does for a quotation, so one proforma can be ordered in parts
+		"Sales Order Item": [
+			{
+				"fieldname": "custom_proforma_item",
+				"label": "Proforma Item",
+				"fieldtype": "Data",
+				"insert_after": "quotation_item",
+				"hidden": 1,
+				"read_only": 1,
+				"no_copy": 1,
+				"module": MODULE,
+			},
+		],
 		# the inward remittance, on its own tab: which proforma it pays, and the
 		# bank papers Accounts needs before a foreign-currency receipt is submitted
 		"Payment Entry": [

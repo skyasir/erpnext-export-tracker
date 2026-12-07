@@ -13,6 +13,8 @@ from erpnext_export_tracker.export_tracker.doctype.export_shipment.export_shipme
 )
 from erpnext_export_tracker.export_tracker.doctype.proforma.proforma import (
 	check_advance_received,
+	update_ordered_qty,
+	validate_order_qty,
 )
 
 
@@ -23,30 +25,23 @@ def before_insert(doc, method=None):
 		check_advance_received(doc.custom_proforma_invoice)
 
 
-def after_insert(doc, method=None):
-	"""Write the order back onto the proforma it came from.
+def validate(doc, method=None):
+	"""A proforma ordered in parts: no row beyond what is left on it."""
+	if doc.get("custom_proforma_invoice"):
+		validate_order_qty(doc)
 
-	The link is set here rather than in the mapper because the order has no name
-	until it is saved, and both sides need to point at each other for the
-	proforma's later edits to find their way across.
-	"""
-	pi = doc.get("custom_proforma_invoice")
-	if not pi or frappe.db.get_value("Proforma", pi, "sales_order"):
-		return
 
-	# written straight to the row rather than through the document: the proforma
-	# is submitted by now, and its status is derived from this link, so both move
-	# together
-	frappe.db.set_value(
-		"Proforma", pi,
-		{"sales_order": doc.name, "status": "Ordered"},
-		update_modified=False,
-	)
+def on_update_after_submit(doc, method=None):
+	"""Update Items on a submitted order changes what it took from the proforma."""
+	if doc.get("custom_proforma_invoice"):
+		update_ordered_qty(doc)
 
 
 def on_submit(doc, method=None):
 	"""Tick Is Export on a Sales Order and submitting it opens the shipment."""
-	link_proforma_advances(doc)
+	if doc.get("custom_proforma_invoice"):
+		update_ordered_qty(doc)
+		link_proforma_advances(doc)
 
 	if not doc.get("custom_is_export"):
 		return
@@ -91,11 +86,11 @@ def on_submit(doc, method=None):
 
 
 def link_proforma_advances(so):
-	"""Move the proforma's advance receipts onto the order it became.
+	"""Move the proforma's advance receipts onto the order raised from it.
 
 	Until there is an order the advance sits on the customer's account,
-	unallocated. Once the order is submitted it becomes a standard advance
-	against that order -- it shows in the receipt's Payment References, counts
+	unallocated. Once an order is submitted, its share becomes a standard
+	advance against that order -- it shows in the receipt's Payment References, counts
 	in the order's Advance Paid, and Get Advances on the invoice picks it up.
 	This is the same reconciliation ERPNext runs when an invoice adjusts an
 	advance. A failure here is reported, never allowed to block the order.
@@ -128,8 +123,13 @@ def link_proforma_advances(so):
 	order_total = flt(so.base_rounded_total or so.base_grand_total) if in_company_currency else flt(
 		so.rounded_total or so.grand_total
 	)
-	room = order_total - flt(so.advance_paid)
 	precision = frappe.get_precision("Payment Entry", "unallocated_amount")
+	room = order_total - flt(so.advance_paid)
+	# ordered in parts, each order takes the advance share of its own value;
+	# the order that completes the proforma takes whatever is left
+	percent, status = frappe.db.get_value("Proforma", proforma, ["advance_percent", "status"])
+	if flt(percent) and status != "Ordered":
+		room = min(room, flt(order_total * flt(percent) / 100, precision))
 
 	entries = []
 	for pe in receipts:
@@ -213,6 +213,9 @@ def after_approval(doc, shipment):
 
 def on_cancel(doc, method=None):
 	"""Don't let a cancelled order strand an in-flight shipment."""
+	if doc.get("custom_proforma_invoice"):
+		update_ordered_qty(doc)
+
 	if not doc.get("custom_is_export"):
 		return
 

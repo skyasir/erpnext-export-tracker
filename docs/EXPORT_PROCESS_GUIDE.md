@@ -411,6 +411,15 @@ filled, and the gap is booked as exchange gain or loss.
 Once the receipt is submitted, the Proforma's **Advance Received** updates and
 its status becomes *Fully Paid*. Only then does *Create → Sales Order* appear.
 
+**Ordering in parts.** A Proforma can become several Sales Orders, the same
+way a Quotation can, for example when the client confirms the goods in lots.
+Each *Create → Sales Order* starts with what is not yet ordered on every row;
+lower the quantities to the lot being confirmed. When an order is submitted
+the Proforma shows *Partially Ordered*, and *Ordered* once every row is fully
+ordered, after which no further order can be raised. An order asking for more
+than is left on a row is refused. All the orders are listed on the Proforma's
+*Connections* tab, and each order shows its Proforma in its own.
+
 > **Gate:** raising the order any other way while the advance is pending is
 > refused with the amount still owed. This applies to every Proforma, export or
 > domestic. Only a Proforma with no advance term (0%) goes straight to the
@@ -420,7 +429,9 @@ Until there is an order, the receipt sits on the client's account as an
 unallocated advance; it cannot name the Proforma in its *Payment References*,
 because ERPNext only accepts orders and invoices there. When the Sales Order
 raised from the Proforma is **submitted**, the receipt is linked to it
-automatically: the order appears in the receipt's *Payment References*, the
+automatically -- when the Proforma is ordered in parts, each order takes the
+advance percentage of its own value and the order that completes the Proforma
+takes whatever is left: the order appears in the receipt's *Payment References*, the
 order's **Advance Paid** shows the amount, and *Get Advances Received* on the
 export invoice picks it up. This works for every Sales Order raised from a
 Proforma, export or domestic. If the link cannot be made, the order still

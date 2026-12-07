@@ -493,6 +493,11 @@ class ExportShipment(Document):
 		proforma = frappe.db.get_value("Sales Order", self.sales_order, "custom_proforma_invoice")
 		if not proforma:
 			return []
+		# ordered in parts, each order's share is linked to it on submit and
+		# shows in its Advance Paid; a receipt that was not linked cannot be
+		# attributed to one of several orders
+		if frappe.db.count("Sales Order", {"custom_proforma_invoice": proforma, "docstatus": 1}) > 1:
+			return []
 		return frappe.db.sql(
 			"""
 			select pe.name, pe.posting_date, pe.reference_no,

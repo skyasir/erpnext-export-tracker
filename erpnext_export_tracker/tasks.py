@@ -51,7 +51,7 @@ def advance_pending_before_order():
 		filters={
 			"docstatus": 1,
 			"advance_percent": [">", 0],
-			"sales_order": ["is", "not set"],
+			"status": ["not in", ["Partially Ordered", "Ordered"]],
 		},
 		fields=["name", "customer_name", "currency", "advance_amount", "advance_received",
 		        "advance_payment_status", "transaction_date"],

@@ -86,11 +86,11 @@ doc_events = {
 		"validate": FILL_PARTIES,
 	},
 	"Sales Order": {
-		"validate": FILL_PARTIES,
+		"validate": [FILL_PARTIES, "erpnext_export_tracker.events.sales_order.validate"],
 		"before_insert": "erpnext_export_tracker.events.sales_order.before_insert",
-		"after_insert": "erpnext_export_tracker.events.sales_order.after_insert",
 		"on_submit": "erpnext_export_tracker.events.sales_order.on_submit",
 		"on_cancel": "erpnext_export_tracker.events.sales_order.on_cancel",
+		"on_update_after_submit": "erpnext_export_tracker.events.sales_order.on_update_after_submit",
 	},
 	"Sales Invoice": {
 		"validate": FILL_PARTIES,

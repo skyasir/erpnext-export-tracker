@@ -90,11 +90,15 @@ def refresh_linked_shipments(doc):
 		elif row.reference_doctype == "Sales Order":
 			orders.add(row.reference_name)
 
-	# an advance booked on the proforma belongs to the order raised from it
+	# an advance booked on the proforma belongs to the orders raised from it
 	if doc.get("custom_proforma"):
-		order = frappe.db.get_value("Proforma", doc.custom_proforma, "sales_order")
-		if order:
-			orders.add(order)
+		orders.update(
+			frappe.get_all(
+				"Sales Order",
+				filters={"custom_proforma_invoice": doc.custom_proforma, "docstatus": 1},
+				pluck="name",
+			)
+		)
 
 	names = set()
 	for invoice in invoices:

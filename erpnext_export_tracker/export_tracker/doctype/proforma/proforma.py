@@ -235,8 +235,8 @@ class Proforma(SellingController):
 
 	def set_status(self, update=False):
 		status = {0: "Draft", 1: "Submitted", 2: "Cancelled"}[self.docstatus]
-		if self.docstatus == 1 and self.sales_order:
-			status = "Ordered"
+		if self.docstatus == 1:
+			status = self.get_ordered_status() or status
 
 		self.status = status
 		if update:
@@ -272,44 +272,57 @@ class Proforma(SellingController):
 		if not self.consignee_name:
 			frappe.throw(_("An export proforma needs a consignee."))
 
-	def push_to_sales_order(self):
-		"""Keep the linked order's export block in step with the proforma.
+	def get_ordered_status(self):
+		"""Partially Ordered / Ordered, read from the rows the way a Quotation
+		reads its own; None while nothing has been ordered."""
+		rows = self.get("items") or []
+		if not any(flt(row.ordered_qty) for row in rows):
+			return None
+		if all(flt(row.ordered_qty) >= flt(row.stock_qty) for row in rows):
+			return "Ordered"
+		return "Partially Ordered"
 
-		Only while the order is still a draft. Once it is submitted its fields are
-		the order's own record of what was agreed, and a proforma corrected
+	def sales_orders(self, docstatus=None):
+		filters = {"custom_proforma_invoice": self.name}
+		if docstatus is not None:
+			filters["docstatus"] = docstatus
+		return frappe.get_all("Sales Order", filters=filters, pluck="name", order_by="creation")
+
+	def push_to_sales_order(self):
+		"""Keep the orders' export block in step with the proforma.
+
+		Only orders still in draft. Once one is submitted its fields are the
+		order's own record of what was agreed, and a proforma corrected
 		afterwards must not rewrite it silently.
 		"""
-		if not (self.sales_order and self.is_export):
+		if not self.is_export:
 			return
 
-		if frappe.db.get_value("Sales Order", self.sales_order, "docstatus") != 0:
+		submitted = self.sales_orders(docstatus=1)
+		if submitted:
 			frappe.msgprint(
 				_("Sales Order {0} is already submitted, so its export details were left "
 				  "as they are. Amend the order if they have to change.").format(
-					frappe.utils.get_link_to_form("Sales Order", self.sales_order)
+					", ".join(frappe.utils.get_link_to_form("Sales Order", n) for n in submitted)
 				),
 				indicator="orange",
 			)
-			return
 
-		so = frappe.get_doc("Sales Order", self.sales_order)
-		for source, target in EXPORT_FIELDS.items():
-			so.set(target, self.get(source))
-		so.incoterm = self.incoterm
-		so.named_place = self.named_place
-		so.custom_is_export = 1
-		so.save(ignore_permissions=True)
+		for name in self.sales_orders(docstatus=0):
+			so = frappe.get_doc("Sales Order", name)
+			for source, target in EXPORT_FIELDS.items():
+				so.set(target, self.get(source))
+			so.incoterm = self.incoterm
+			so.named_place = self.named_place
+			so.custom_is_export = 1
+			so.save(ignore_permissions=True)
 
 	@frappe.whitelist()
 	def make_sales_order(self):
 		if self.docstatus != 1:
 			frappe.throw(_("Submit the proforma invoice before raising the order."))
-		if self.sales_order and frappe.db.exists("Sales Order", self.sales_order):
-			frappe.throw(
-				_("Sales Order {0} already exists for this proforma.").format(
-					frappe.utils.get_link_to_form("Sales Order", self.sales_order)
-				)
-			)
+		if self.status == "Ordered":
+			frappe.throw(_("Every item on this proforma is already ordered."))
 		return make_sales_order(self.name)
 
 
@@ -327,6 +340,13 @@ def make_sales_order(source_name, target_doc=None):
 	"""
 
 	check_advance_received(source_name)
+
+	# a proforma can be ordered in parts, as a quotation can: each order takes
+	# what is still unordered on each row
+	def update_item(source, target, source_parent):
+		balance = flt(source.stock_qty) - flt(source.ordered_qty)
+		target.stock_qty = balance if balance > 0 else 0
+		target.qty = flt(target.stock_qty) / (flt(source.conversion_factor) or 1)
 
 	def postprocess(source, target):
 		target.custom_proforma_invoice = source.name
@@ -350,7 +370,10 @@ def make_sales_order(source_name, target_doc=None):
 			},
 			"Proforma Item": {
 				"doctype": "Sales Order Item",
+				"field_map": {"name": "custom_proforma_item"},
 				"field_no_map": ["delivery_date"],
+				"postprocess": update_item,
+				"condition": lambda row: flt(row.stock_qty) > flt(row.ordered_qty),
 			},
 			"Sales Taxes and Charges": {"doctype": "Sales Taxes and Charges"},
 		},
@@ -382,6 +405,65 @@ def advance_received(proforma):
 		else:
 			total += flt(pe.base_paid_amount) / (flt(rate) or 1)
 	return flt(total, 2)
+
+
+def update_ordered_qty(sales_order):
+	"""Ordered Qty on the proforma rows an order took, from every submitted
+	order -- the bookkeeping ERPNext's status updater does for a quotation's
+	rows, recomputed rather than added to, so a cancel or an Update Items
+	lands right too."""
+	rows = {row.custom_proforma_item for row in sales_order.items if row.get("custom_proforma_item")}
+	# rows Update Items removed from a submitted order still have to come down
+	before = sales_order.get_doc_before_save()
+	if before:
+		rows |= {row.custom_proforma_item for row in before.items if row.get("custom_proforma_item")}
+	if not rows or not sales_order.get("custom_proforma_invoice"):
+		return
+	ordered = dict(
+		frappe.db.sql(
+			"""
+			select soi.custom_proforma_item, sum(soi.stock_qty)
+			from `tabSales Order Item` soi
+			where soi.custom_proforma_item in %(rows)s and soi.docstatus = 1
+			group by soi.custom_proforma_item
+			""",
+			{"rows": tuple(rows)},
+		)
+	)
+	for row in rows:
+		frappe.db.set_value("Proforma Item", row, "ordered_qty", flt(ordered.get(row)),
+		                    update_modified=False)
+
+	proforma = frappe.get_doc("Proforma", sales_order.custom_proforma_invoice)
+	proforma.set_status(update=True)
+	proforma.notify_update()
+
+
+def validate_order_qty(sales_order):
+	"""No proforma row ordered beyond its quantity across all its orders."""
+	rows = [row for row in sales_order.items if row.get("custom_proforma_item")]
+	if not rows:
+		return
+	for row in rows:
+		limit = frappe.db.get_value("Proforma Item", row.custom_proforma_item, "stock_qty")
+		if limit is None:
+			continue
+		elsewhere = frappe.db.sql(
+			"""
+			select coalesce(sum(stock_qty), 0) from `tabSales Order Item`
+			where custom_proforma_item = %s and docstatus = 1 and parent != %s
+			""",
+			(row.custom_proforma_item, sales_order.name or ""),
+		)[0][0]
+		if flt(row.stock_qty) + flt(elsewhere) > flt(limit) + 0.0001:
+			frappe.throw(
+				_("Row {0}: {1} is on Proforma {2} for {3}, and {4} of it is already ordered. "
+				  "This order can take at most {5}.").format(
+					row.idx, row.item_code, sales_order.custom_proforma_invoice,
+					f"{flt(limit):g}", f"{flt(elsewhere):g}", f"{max(flt(limit) - flt(elsewhere), 0):g}",
+				),
+				title=_("Ordered more than the proforma"),
+			)
 
 
 def check_advance_received(proforma):

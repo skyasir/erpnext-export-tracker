@@ -22,7 +22,9 @@ frappe.ui.form.on("Proforma", {
 			}
 		}
 
-		if (frm.doc.docstatus === 1 && !frm.doc.sales_order) {
+		// ordered in parts like a quotation: orders can be raised until every
+		// row is ordered, and they are listed under Connections
+		if (frm.doc.docstatus === 1 && frm.doc.status !== "Ordered") {
 			const pending = advance_pending(frm);
 			if (pending > 0) {
 				frm.dashboard.add_comment(
@@ -40,10 +42,6 @@ frappe.ui.form.on("Proforma", {
 			if (frappe.model.can_create("Payment Entry")) {
 				frm.add_custom_button(__("Payment Entry"), () => make_payment_entry(frm), __("Create"));
 			}
-		}
-		if (frm.doc.sales_order) {
-			frm.add_custom_button(__("Sales Order"), () =>
-				frappe.set_route("Form", "Sales Order", frm.doc.sales_order), __("View"));
 		}
 	},
 

@@ -14,8 +14,19 @@ def quotation_dashboard(data=None):
 
 
 def sales_order_dashboard(data=None):
-	"""The proforma an order came from -- it carries the order in `sales_order`."""
-	return add_link(data, fieldname="sales_order", label="Selling")
+	"""The proforma an order came from. The order holds the link, as it does
+	for its quotation, so it is an internal link rather than a back-reference."""
+	data = data or {}
+	data.setdefault("transactions", [])
+	data.setdefault("internal_links", {})
+	data["internal_links"][DOCTYPE] = "custom_proforma_invoice"
+	for group in data["transactions"]:
+		if group.get("label") == "Selling":
+			if DOCTYPE not in group["items"]:
+				group["items"].append(DOCTYPE)
+			return data
+	data["transactions"].append({"label": "Selling", "items": [DOCTYPE]})
+	return data
 
 
 def add_link(data, fieldname, label):

@@ -209,8 +209,8 @@ check("order carries the export block across",
 check("order carries the incoterm and named place",
       so.incoterm == "CIF" and so.named_place == "APAPA PORT, LAGOS")
 check("order points back at the proforma", so.custom_proforma_invoice == pi.name)
-check("proforma points at its order",
-      frappe.db.get_value("Proforma", pi.name, "sales_order") == so.name)
+check("each order row points at the proforma row it came from",
+      [r.custom_proforma_item for r in so.items] == [r.name for r in pi.items])
 
 pi.reload()
 pi.consignee_name = "ROYAL AGRO NIGERIA PLC."
@@ -218,8 +218,8 @@ pi.save()
 so.reload()
 check("editing the proforma updates the draft order",
       so.custom_consignee_name == "ROYAL AGRO NIGERIA PLC.", so.custom_consignee_name)
-check("status turns to Ordered",
-      frappe.db.get_value("Proforma", pi.name, "status") == "Ordered",
+check("a draft order does not count as ordered yet, as with a quotation",
+      frappe.db.get_value("Proforma", pi.name, "status") == "Submitted",
       frappe.db.get_value("Proforma", pi.name, "status"))
 
 # --- a domestic proforma raises a domestic order

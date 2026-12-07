@@ -114,7 +114,7 @@ try:
 	procurement_applies = not settings.department_rules[1].item_group
 	settings.save()
 
-	def proforma(is_export=1, advance_rows=True):
+	def proforma(is_export=1, advance_rows=True, qty=1, rate=1000):
 		pi = frappe.get_doc({
 			"doctype": "Proforma",
 			"proforma_to": "Customer",
@@ -126,7 +126,7 @@ try:
 			"is_export": is_export,
 			"consignee_name": "Test Consignee",
 			"export_under": "Payment of IGST",
-			"items": [{"item_code": ITEM.name, "qty": 1, "rate": 1000,
+			"items": [{"item_code": ITEM.name, "qty": qty, "rate": rate,
 			           "delivery_date": add_days(today(), 30)}],
 		})
 		if advance_rows:
@@ -326,6 +326,60 @@ try:
 	              "paid_from_account_currency": COMPANY_CURRENCY,
 	              "paid_to_account_currency": COMPANY_CURRENCY})
 	check("a receipt in the company currency needs no FYN or XAR", not is_foreign_receipt(local))
+
+	# ------------------------------------------------------------ ordered in parts
+	print("\n=== one proforma, several orders ===")
+	parts = proforma(qty=10, rate=100)
+	parts.reload()
+	receipt = parts.make_payment_entry()
+	receipt.reference_no = "SWIFT-PARTS"
+	receipt.reference_date = today()
+	if not receipt.paid_to:
+		receipt.paid_to = BANK
+	if receipt.paid_from_account_currency != COMPANY_CURRENCY:
+		receipt.source_exchange_rate = 3.67
+	receipt.custom_fyn_screenshot = "/files/fyn-test.png"
+	receipt.custom_xar_no = "XAR-PARTS"
+	receipt.custom_xar_date = today()
+	receipt.insert()
+	receipt.submit()
+
+	def order(qty):
+		so = make_sales_order(parts.name)
+		so.delivery_date = add_days(today(), 30)
+		for row in so.items:
+			row.delivery_date = so.delivery_date
+			row.qty = qty
+		so.insert()
+		so.submit()
+		return so
+
+	opened = make_sales_order(parts.name)
+	check("the first order opens with the whole quantity", opened.items[0].qty == 10)
+	first_order = order(4)
+	parts.reload()
+	check("ordering 4 of 10 leaves the proforma Partially Ordered",
+	      parts.status == "Partially Ordered" and parts.items[0].ordered_qty == 4,
+	      (parts.status, parts.items[0].ordered_qty))
+	share = flt(frappe.db.get_value("Sales Order", first_order.name, "advance_paid"))
+	expected = flt(first_order.grand_total) * 0.3
+	if receipt.paid_from_account_currency != CURRENCY:
+		expected = flt(first_order.base_grand_total) * 0.3
+	check("the first order takes the advance share of its own value", abs(share - expected) < 0.05,
+	      (share, expected))
+
+	opened = make_sales_order(parts.name)
+	check("the next order opens with what is left", opened.items[0].qty == 6, opened.items[0].qty)
+	throws("an order beyond what is left is refused", lambda: order(7))
+	second_order = order(6)
+	parts.reload()
+	check("ordering the rest makes it Ordered", parts.status == "Ordered", parts.status)
+	receipt.reload()
+	check("the last order takes the rest of the advance", flt(receipt.unallocated_amount) == 0
+	      and sorted(r.reference_name for r in receipt.references)
+	      == sorted([first_order.name, second_order.name]),
+	      [(r.reference_name, r.allocated_amount) for r in receipt.references])
+	throws("no further order once everything is ordered", parts.make_sales_order)
 
 	# ------------------------------------------------------------ reminders
 	print("\n=== daily reminders ===")

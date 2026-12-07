@@ -220,7 +220,6 @@
   "custom_swift_code",
   "more_info",
   "quotation",
-  "sales_order",
   "section_break_78",
   "status",
   "delivery_status",
@@ -1861,16 +1860,6 @@
    "options": "Quotation"
   },
   {
-   "allow_on_submit": 1,
-   "description": "Raised from this proforma",
-   "fieldname": "sales_order",
-   "fieldtype": "Link",
-   "label": "Sales Order",
-   "no_copy": 1,
-   "options": "Sales Order",
-   "read_only": 1
-  },
-  {
    "collapsible": 1,
    "fieldname": "section_break_78",
    "fieldtype": "Section Break",
@@ -1889,7 +1878,7 @@
    "in_list_view": 1,
    "label": "Status",
    "no_copy": 1,
-   "options": "Draft\nSubmitted\nOrdered\nCancelled",
+   "options": "Draft\nSubmitted\nPartially Ordered\nOrdered\nCancelled",
    "print_hide": 1,
    "read_only": 1
   },
@@ -2493,7 +2482,7 @@
    "link_fieldname": "custom_proforma"
   }
  ],
- "modified": "2026-12-08 10:30:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Proforma",
