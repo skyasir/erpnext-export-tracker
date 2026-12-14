@@ -333,14 +333,14 @@ def cutoffs_approaching(days=3):
 
 
 def compliance_pending():
-	"""Form M / BA and pre-shipment inspection."""
+	"""Form M and pre-shipment inspection."""
 	blocks = []
 
 	form_m = frappe.get_all(
 		"Export Shipment",
 		filters={
 			"form_m_required": 1,
-			"form_m_no": ["is", "not set"],
+			"form_m_attachment": ["is", "not set"],
 			"status": ["in", ACTIVE_STATES],
 		},
 		fields=["name", "customer_name", "destination_country", "etd"],

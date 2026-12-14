@@ -179,7 +179,7 @@ reads as seven short ones.
 | **Overview** | References, consignee & buyer, carriage & terms, shipment type, remarks |
 | **Compliance** | The destination's requirements, Form M / BA, pre-shipment inspection, insurance |
 | **Production** | Readiness summary and the weekly updates |
-| **Freight & Booking** | CHA comparison, selected freight, route & additional charges, container booking and cut-offs, containers, packing |
+| **Freight & Booking** | CHA comparison, selected freight, container booking and cut-offs, containers, packing |
 The tabs run Overview, Compliance, Production, **Payment**, Freight & Booking,
 Documents, Post-Shipment, **Closure** — payment before the freight is committed,
 closure after the documents are out.
@@ -226,13 +226,13 @@ the only three questions the desk actually has.
    ● Dispatch Planned On                                          go
 
   RECOMMENDED (1)
-   ● Route, transshipment and additional charges verified          go
+   ● E-Way Bill No                                                 go
 ```
 
 - **Blocking** is what `validate()` will refuse to save. You cannot take the
   workflow action until every one is cleared.
 - **Recommended** is what the SOP asks for but which is not worth losing your
-  work over — an unverified route, a missing e-way bill number, a draft BL the
+  work over — a missing e-way bill number, a draft BL the
   client has not signed off, a CHA checklist not yet approved. You may advance
   past them, and if you do they **follow the shipment forward** rather than
   quietly disappearing, so a skipped step stays visible until it is done.
@@ -459,7 +459,26 @@ On the Sales Order, confirm and complete:
 
 Attach the customer's purchase order to the Sales Order.
 
-### Step 4.3 — Submit
+### Step 4.3 — Approval
+**Who:** Sales User sends, an approver submits · **Where:** the draft Sales Order
+
+Name the people who approve export orders under *Export Tracker Settings → Sales
+Order Approval → Export Order Approvers*. They also need a role that can submit a
+Sales Order; the settings warn when one of them cannot.
+
+1. Save the export order and click **Send for Approval**. Every approver is
+   notified and **Approval Status** becomes *Pending Approval*.
+2. **Any one** of them opens it and clicks **Submit**. That is the approval: the
+   order records **Approved By** and **Approved On**, and the requester and the
+   other approvers are told.
+3. Or they click **Send Back** with a reason, which goes to the requester and the
+   order's comments. Correct the order and send it again.
+
+> **Gate:** anyone else submitting an export order gets *"Approval Required"*.
+> Domestic orders are not affected, and with no approvers named an export order
+> submits as before. An amended order needs approval again.
+
+### Step 4.4 — Submit
 **Submit** the Sales Order. On submit the system:
 
 1. creates an **Export Shipment** (`EXP-SHP-YYYY-#####`) at status **Order Confirmed**
@@ -607,9 +626,8 @@ Or tick **Selected** on a row directly. Either way the parent fields **Selected
 CHA**, **Selected Freight**, **Transit Days** and **Free Days** mirror it
 automatically, the vessel and ETA copy across if the shipment does not have them
 yet, and ticking a second row clears the first. The selected row's **ATD**,
-**ATA**, route, transshipment port and destination / special charges are kept in
-step with the shipment — enter them on either and the other follows — and the
-containers it quoted for become rows in the shipment's **Containers** table (one
+**ATA** are kept in step with the shipment — enter them on either and the other
+follows — and the containers it quoted for become rows in the shipment's **Containers** table (one
 per container, size filled in, number blank) when that table is still empty.
 
 > **Gates:**
@@ -637,17 +655,12 @@ Agree the dispatch date with the people responsible for dispatch, then set
 **Dispatch Planned On**.
 
 ### Step 7.2 — Verify the route before you book
-**Where:** Export Shipment → *Freight & Booking* → **Route & Additional Charges**
+**Where:** Export Shipment → *Freight & Booking* → the selected **CHA Quotes** row
 
-Before the booking goes out, check the route end to end and record it:
+Before the booking goes out, check the route end to end on the forwarder's quote:
 **Route**, **Transshipment Port**, **Destination Charges**, **Special Country
-Charges**, and — for a landlocked destination such as Malawi — **Inland Haulage
-Charges**, which only appears when the country profile says haulage is required.
-Then tick **Route & Charges Verified**.
-
-That tick is a *recommendation*, not a blocker: it shows in the next-step panel
-and follows the shipment forward until it is done, but it will not stop you
-booking a vessel at four in the afternoon.
+Charges**, and — for a landlocked destination such as Malawi — **Haulage**. They
+are part of the quote's landed total and are not entered anywhere else.
 
 ### Step 7.3 — Book the container with the CHA
 **Where:** Export Shipment → *Freight & Booking* → **Container Booking**
@@ -676,8 +689,7 @@ changed.
 
 > **Gates:**
 > - *"Set Dispatch Planned On before moving past dispatch planning."*
-> - For a destination whose profile requires it, **Form M No** — see Part 8.0.
->   The Form M copy is recommended, not blocking.
+> - For a destination whose profile requires it, the **Form M copy** — see Part 8.0.
 
 ---
 
@@ -691,9 +703,9 @@ country profile turned on for this shipment. Each one reveals its own block only
 when it applies.
 
 **Form M** — Nigeria. The buyer opens Form M with their bank; nothing ships before
-it is in hand. Record **Form M No**, **Form M Date**, **Form M Status**, the
-approval date and the **Form M copy**. The BA number is printed on the Form M, so
-it is not entered separately. *Form M No* is **blocking** at Dispatch Planned.
+it is in hand. Attach the **Form M copy**: it is **blocking** at Dispatch Planned.
+Form M No, date, status and approval date are optional, and the BA number is
+printed on the Form M, so it is not entered separately.
 
 **Pre-Shipment Inspection** — SONCAP for Nigeria, SGS for Uganda, whatever a new
 profile names. Start it alongside production. First set **Inspection Scope**:
@@ -716,8 +728,8 @@ recommendations on the panel.
 > *Final Report*, or a report number recorded. If this destination no longer
 > needs one, untick **Pre-Shipment Inspection Required** on the shipment.
 
-**Inland Haulage** — a landlocked destination. Turns on the haulage charge field
-in *Route & Additional Charges*.
+**Inland Haulage** — a landlocked destination. Enter the charge as **Haulage** on
+the forwarder's quote.
 
 ### Step 8.1 — Set the route and destination
 **Who:** Sales User · **Where:** Export Shipment → *References*
@@ -1351,7 +1363,7 @@ press the button, and the save repeats them if you do:
 |---|---|
 | Indent Approved | the linked indent is approved by management |
 | Freight Finalised | exactly one selected CHA / forwarder quote |
-| Dispatch Planned | Dispatch Planned On; **Form M No** where the destination profile requires it |
+| Dispatch Planned | Dispatch Planned On; **Form M copy** where the destination profile requires it |
 | Customs Docs Prepared | **Shipment Type (FCL / LCL)**; every required pre-shipment document prepared, listed by name; the **inspection closed out** where the destination requires one |
 | Container Loaded | Container Loaded On; for sea and road also every container numbered and the Shipping Line Seal No, both from the Containers table |
 | Shipped | Shipping Bill No, Shipping Bill Date, ETD; under an LC, LC received from the customer |
@@ -1362,7 +1374,7 @@ press the button, and the save repeats them if you do:
 | Bank Submission Done | Shipping Bill No, Port Code |
 | EBRC Generated | EBRC No, EBRC Date |
 
-Four gates are comparisons rather than "is this filled in", and keep their own
+Five gates are comparisons rather than "is this filled in", and keep their own
 wording:
 
 | Where | Message |
@@ -1371,6 +1383,7 @@ wording:
 | any save | *"Packing row 3 names container ABCD1234567, which is not in the Containers table."* |
 | Shipped, under an LC | *"ETD 12-03-2026 is after the LC's Last Date of Shipment 28-02-2026."* |
 | Export Indent | *"Production must confirm the technical details before management approval."* |
+| Sales Order submit | *"An export order is submitted by one of its approvers: …. Use Send for Approval."* |
 | Sales Order cancel | *"Export Shipment … is already at status …. Roll it back or delete it before cancelling this Sales Order."* |
 
 ### Recommended
@@ -1381,8 +1394,6 @@ mail.
 
 | Stage | What it asks for |
 |---|---|
-| Freight Finalised | Route, transshipment and additional charges verified |
-| Dispatch Planned | Form M copy attached, where Form M applies |
 | Customs Docs Prepared | product certificate and COC drafts confirmed by the client, for an inspection in *Our Scope* |
 | Shipped | CHA checklist approved · E-Seal / RFID No (FCL only) · E-Way Bill No |
 | Post-Shipment Docs Prepared | ATD entered · Client approved the draft BL |

@@ -74,7 +74,7 @@ shipment form is built around two things.
 progress bar, the name of the workflow button to press next, and exactly what is
 still missing for it. Blocking items are what `validate()` will refuse; the
 recommended ones are what the SOP asks for but is not worth losing your work
-over — an unverified route, a missing e-way bill, a draft BL the client has not
+over — a missing e-way bill, a draft BL the client has not
 signed off. Each line has a **go** link that jumps to the field, and skipped
 recommendations follow the shipment forward instead of disappearing.
 

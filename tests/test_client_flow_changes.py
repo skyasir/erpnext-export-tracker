@@ -105,8 +105,11 @@ try:
 	check("the selected quote's ETD reaches the shipment", str(ship.etd) == today(), ship.etd)
 	check("the selected quote's ATD reaches the shipment", str(ship.atd) == add_days(today(), 1),
 	      ship.atd)
-	check("the selected quote's route reaches the shipment",
-	      ship.route == "NHAVA - LOME - APAPA" and ship.transshipment_port == "LOME")
+	check("route and additional charges are on the quote only",
+	      row.route == "NHAVA - LOME - APAPA" and row.transshipment_port == "LOME"
+	      and not any(meta.get_field(f) for f in (
+	          "route_section", "route", "transshipment_port", "route_verified",
+	          "inland_haulage_charges", "destination_charges", "special_country_charges")))
 	check("the quote's booking becomes one unnumbered container row each",
 	      [(r.container_size, r.container_no) for r in ship.containers] == [("40 HC", None)] * 2,
 	      [(r.container_size, r.container_no) for r in ship.containers])
@@ -190,6 +193,9 @@ try:
 	ship.form_m_required = 1
 	check("Form M no longer asks for a BA number",
 	      not any("BA" in label for label in labels("Dispatch Planned")))
+	form_m = [r for r in ship.requirements_for("Dispatch Planned") if r["fieldname"].startswith("form_m")]
+	check("only the Form M copy is required, not its number",
+	      [(r["fieldname"], r["blocking"]) for r in form_m] == [("form_m_attachment", True)], form_m)
 	check("loading no longer asks for the customs seal",
 	      not any("Customs Seal" in label for label in labels("Container Loaded")))
 	ship.payment_route = "Direct through Client"
@@ -206,7 +212,7 @@ try:
 	      not any("draft confirmed" in label for label in labels("Customs Docs Prepared")))
 	added = [r for r in ship.requirements_for("Dispatch Planned") + ship.requirements_for("Customs Docs Prepared")
 	         + ship.requirements_for("Post-Shipment Docs Prepared")
-	         if r["fieldname"] in ("form_m_attachment", "product_certificate_confirmed_on",
+	         if r["fieldname"] in ("product_certificate_confirmed_on",
 	                               "coc_draft_confirmed_on", "atd")]
 	check("every requirement the change list added is non-blocking",
 	      added and not any(r["blocking"] for r in added), len(added))
@@ -293,6 +299,8 @@ try:
 		body = without.split("<body", 1)[-1]
 		check("the order sheet without rates does not", customer_name not in body)
 		check("the order sheet without rates has no rate column", "RATE (" not in without)
+		check("nor the port or destination", "PORT OF DISCHARGE" not in without
+		      and "FINAL DESTINATION" not in without)
 	if pi:
 		pi_html = frappe.get_print("Proforma", pi.name, print_format="Proforma")
 		check("the PI print carries a declaration", "DECLARATION" in pi_html)

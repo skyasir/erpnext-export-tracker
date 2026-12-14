@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from erpnext_export_tracker import order_approval
 from erpnext_export_tracker.notifications import notify, role_users
 from erpnext_export_tracker.parties import field_pairs
 
@@ -45,6 +46,8 @@ def on_submit(doc, method=None):
 
 	if not doc.get("custom_is_export"):
 		return
+
+	order_approval.notify_approved(doc)
 
 	existing = frappe.db.get_value(
 		"Export Shipment", {"sales_order": doc.name, "docstatus": ["<", 2]}, "name"

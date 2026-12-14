@@ -10,6 +10,7 @@ The rest of the client's change list (sections 1.3.3, 2.1, 2.2, 2.5, 3.3.4 and 7
 * submitting the order is its approval: each department the settings name
   gets a readiness record and a notification, and Accounts is told whether
   the order ships under LUT or with IGST;
+* only a named approver submits an export order; all of them are notified;
 * freight cannot be finalised before the advance is in.
 
 Needs a company with a customer whose receivable account is in a foreign
@@ -43,7 +44,7 @@ def throws(label, fn):
 	try:
 		fn()
 		check(label, False, "no error raised")
-	except frappe.ValidationError as e:
+	except (frappe.ValidationError, frappe.PermissionError) as e:
 		check(label, True, str(e)[:90])
 		frappe.clear_last_message()
 
@@ -112,6 +113,7 @@ try:
 	])
 	# a rule for an item group the order does not hold must not fire
 	procurement_applies = not settings.department_rules[1].item_group
+	settings.set("order_approvers", [])
 	settings.save()
 
 	def proforma(is_export=1, advance_rows=True, qty=1, rate=1000):
@@ -428,6 +430,68 @@ try:
 	      == sorted([first_order.name, second_order.name]),
 	      [(r.reference_name, r.allocated_amount) for r in receipt.references])
 	throws("no further order once everything is ordered", parts.make_sales_order)
+
+	# ------------------------------------------------------------ 2.5.1 - 2.5.3
+	print("\n=== 2.5 any one approver, all of them notified ===")
+	from erpnext_export_tracker import order_approval
+
+	SECOND, DESK = "et-approver-two@example.com", "et-desk@example.com"
+	for email in (SECOND, DESK):
+		frappe.get_doc({"doctype": "User", "email": email, "first_name": email.split("@")[0],
+		                "send_welcome_email": 0, "roles": [{"role": "Sales User"}]}).insert()
+
+	def plain_order(is_export):
+		so = frappe.get_doc({
+			"doctype": "Sales Order", "customer": CUSTOMER, "company": COMPANY, "currency": CURRENCY,
+			"conversion_rate": 3.67, "custom_is_export": is_export, "transaction_date": today(),
+			"delivery_date": add_days(today(), 30),
+			"items": [{"item_code": ITEM.name, "qty": 1, "rate": 100,
+			           "delivery_date": add_days(today(), 30)}],
+		})
+		so.flags.ignore_permissions = True
+		so.insert()
+		return so
+
+	settings = frappe.get_single("Export Tracker Settings")
+	settings.set("order_approvers", [{"user": USER}, {"user": SECOND}])
+	settings.save()
+	export_so, domestic = plain_order(1), plain_order(0)
+	as_desk = lambda so: setattr(so.flags, "ignore_permissions", True)  # noqa: E731
+	frappe.set_user(DESK)
+	as_desk(domestic)
+	domestic.submit()
+	check("a domestic order submits without approval",
+	      domestic.docstatus == 1 and not domestic.custom_approval_status)
+	throws("the desk cannot submit an export order", export_so.submit)
+	order_approval.request_approval(export_so.name)
+	export_so = frappe.get_doc("Sales Order", export_so.name)
+	check("it waits for approval", export_so.custom_approval_status == "Pending Approval"
+	      and export_so.custom_approval_requested_by == DESK)
+	check("every approver is notified", all(notifications_for(u, "Sales Order", export_so.name)
+	                                        for u in (USER, SECOND)))
+	throws("the desk cannot send it back", lambda: order_approval.send_back(export_so.name, "x"))
+	frappe.set_user(SECOND)
+	order_approval.send_back(export_so.name, "Check the delivery date")
+	check("the requester hears it was sent back",
+	      any("sent back" in s for s in notifications_for(DESK, "Sales Order", export_so.name)))
+	frappe.set_user(DESK)
+	order_approval.request_approval(export_so.name)
+	frappe.set_user(SECOND)
+	export_so = frappe.get_doc("Sales Order", export_so.name)
+	as_desk(export_so)
+	export_so.submit()
+	export_so.reload()
+	check("either approver can approve, and is recorded", export_so.docstatus == 1
+	      and (export_so.custom_approval_status, export_so.custom_approved_by) == ("Approved", SECOND))
+	check("the requester and the other approver hear it is approved",
+	      all(any("approved by" in s for s in notifications_for(u, "Sales Order", export_so.name))
+	          for u in (DESK, USER)))
+	frappe.set_user("Administrator")
+	export_so.cancel()
+	amended = frappe.copy_doc(export_so)
+	amended.docstatus, amended.amended_from = 0, export_so.name
+	amended.insert()
+	check("an amended order is approved again", not amended.custom_approval_status)
 
 	# ------------------------------------------------------------ reminders
 	print("\n=== daily reminders ===")
