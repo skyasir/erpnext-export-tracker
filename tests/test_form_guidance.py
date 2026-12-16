@@ -221,7 +221,11 @@ for host in ("Quotation", "Sales Order", "Sales Invoice"):
 	ours = set(frappe.get_all("Custom Field",
 	           filters={"dt": host, "module": "Export Tracker"}, pluck="fieldname"))
 	stranded = [f for f in ours
-	            if f not in ("custom_is_export", "custom_export_tab", "custom_next_followup_date")
+	            if f not in ("custom_is_export", "custom_export_tab", "custom_next_followup_date",
+	                         # beside the standard Status: project orders have no Export tab
+	                         "custom_order_approval_section", "custom_approval_status",
+	                         "custom_approval_requested_by", "custom_column_break_approval",
+	                         "custom_approved_by", "custom_approved_on")
 	            and f in names and names.index(f) < at]
 	check("%-14s every export field sits inside the tab" % host, not stranded,
 	      stranded or "none")

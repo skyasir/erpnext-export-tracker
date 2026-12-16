@@ -462,21 +462,26 @@ Attach the customer's purchase order to the Sales Order.
 ### Step 4.3 — Approval
 **Who:** Sales User sends, an approver submits · **Where:** the draft Sales Order
 
-Name the people who approve export orders under *Export Tracker Settings → Sales
-Order Approval → Export Order Approvers*. They also need a role that can submit a
+Every export order needs approval. A domestic order needs it only when a
+**Project** is set on the order or on one of its rows (*Accounting Dimensions →
+Project*), so create the Project first and pick it before submitting.
+
+Name the approvers under *Export Tracker Settings → Sales Order Approval → Sales
+Order Approvers*. They also need a role that can submit a
 Sales Order; the settings warn when one of them cannot.
 
-1. Save the export order and click **Send for Approval**. Every approver is
+1. Save the order and click **Send for Approval**. Every approver is
    notified and **Approval Status** becomes *Pending Approval*.
 2. **Any one** of them opens it and clicks **Submit**. That is the approval: the
-   order records **Approved By** and **Approved On**, and the requester and the
+   order records **Approved By** and **Approved On** (*More Info* tab), and the requester and the
    other approvers are told.
 3. Or they click **Send Back** with a reason, which goes to the requester and the
    order's comments. Correct the order and send it again.
 
-> **Gate:** anyone else submitting an export order gets *"Approval Required"*.
-> Domestic orders are not affected, and with no approvers named an export order
-> submits as before. An amended order needs approval again.
+> **Gate:** anyone else submitting such an order gets *"Approval Required"*.
+> Domestic orders without a project are not affected, and with no approvers named
+> every order submits as before. A project created from an order that is already
+> submitted (*Create → Project*) does not bring it back for approval. An amended order needs approval again.
 
 ### Step 4.4 — Submit
 **Submit** the Sales Order. On submit the system:
@@ -1383,7 +1388,7 @@ wording:
 | any save | *"Packing row 3 names container ABCD1234567, which is not in the Containers table."* |
 | Shipped, under an LC | *"ETD 12-03-2026 is after the LC's Last Date of Shipment 28-02-2026."* |
 | Export Indent | *"Production must confirm the technical details before management approval."* |
-| Sales Order submit | *"An export order is submitted by one of its approvers: …. Use Send for Approval."* |
+| Sales Order submit | *"This order is submitted by one of its approvers: …. Use Send for Approval."* |
 | Sales Order cancel | *"Export Shipment … is already at status …. Roll it back or delete it before cancelling this Sales Order."* |
 
 ### Recommended

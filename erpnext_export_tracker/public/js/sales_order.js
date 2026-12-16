@@ -29,11 +29,11 @@ frappe.ui.form.on("Sales Order", {
 	},
 });
 
-// Any one of the approvers in Export Tracker Settings submits an export order;
-// everyone else sends it to them (order_approval.py).
+// Any one of the approvers in Export Tracker Settings submits an export order, or
+// a domestic order on a Project; everyone else sends it to them (order_approval.py).
 function show_order_approval(frm) {
 	const approval = frm.doc.__onload && frm.doc.__onload.order_approval;
-	if (frm.is_new() || frm.doc.docstatus !== 0 || !frm.doc.custom_is_export) return;
+	if (frm.is_new() || frm.doc.docstatus !== 0) return;
 	if (!approval || !approval.required) return;
 
 	// the standard "Submit this document to confirm" is not for everyone here
@@ -54,8 +54,8 @@ function show_order_approval(frm) {
 	if (status === "Pending Approval") {
 		frm.set_intro(
 			approval.can_approve
-				? __("This export order is waiting for approval. Submit it to approve.")
-				: __("Waiting for approval by one of the export order approvers."),
+				? __("This order is waiting for approval. Submit it to approve.")
+				: __("Waiting for approval by one of the Sales Order approvers."),
 			"orange"
 		);
 	} else if (status === "Sent Back") {

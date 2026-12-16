@@ -44,10 +44,10 @@ def on_submit(doc, method=None):
 		update_ordered_qty(doc)
 		link_proforma_advances(doc)
 
+	order_approval.notify_approved(doc)
+
 	if not doc.get("custom_is_export"):
 		return
-
-	order_approval.notify_approved(doc)
 
 	existing = frappe.db.get_value(
 		"Export Shipment", {"sales_order": doc.name, "docstatus": ["<", 2]}, "name"

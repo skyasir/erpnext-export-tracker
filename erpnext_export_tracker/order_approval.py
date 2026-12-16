@@ -1,12 +1,13 @@
-"""Approval of an export Sales Order (2.5).
+"""Approval of a Sales Order (2.5): every export order, and a domestic order
+that belongs to a Project.
 
 Export Tracker Settings names the approvers. The sales desk sends a draft order
 for approval, all of them are notified, and whichever of them submits it has
-approved it. Domestic orders, and a site that names no approvers, submit as they
-always did.
+approved it. Other domestic orders, and a site that names no approvers, submit
+as they always did.
 
 Not a Workflow: a doctype has one, and it would replace the Submit button on
-every domestic order too.
+every other domestic order too.
 """
 
 import frappe
@@ -14,6 +15,13 @@ from frappe import _
 from frappe.utils import escape_html, now_datetime
 
 from erpnext_export_tracker.notifications import notify
+
+
+def needs_approval(doc):
+	"""A project can be named on the order or on its rows, as ERPNext reads it."""
+	return bool(
+		doc.get("custom_is_export") or doc.get("project") or any(row.get("project") for row in doc.items)
+	)
 
 
 def approvers():
@@ -33,7 +41,10 @@ def onload(doc, method=None):
 	"""The form offers Send for Approval or Submit depending on who is looking."""
 	if doc.docstatus == 0:
 		users = approvers()
-		doc.set_onload("order_approval", {"required": bool(users), "can_approve": is_approver(users)})
+		doc.set_onload(
+			"order_approval",
+			{"required": bool(users) and needs_approval(doc), "can_approve": is_approver(users)},
+		)
 
 
 def before_insert(doc, method=None):
@@ -44,12 +55,14 @@ def before_insert(doc, method=None):
 
 
 def before_submit(doc, method=None):
-	users = approvers() if doc.get("custom_is_export") else []
+	users = approvers() if needs_approval(doc) else []
 	if not users:
+		# sent for approval, then taken off its project: nobody approved it
+		doc.custom_approval_status = doc.custom_approval_requested_by = None
 		return
 	if not is_approver(users):
 		frappe.throw(
-			_("An export order is submitted by one of its approvers: {0}. Use Send for Approval.").format(
+			_("This order is submitted by one of its approvers: {0}. Use Send for Approval.").format(
 				", ".join(frappe.utils.get_fullname(u) for u in users)
 			),
 			title=_("Approval Required"),
@@ -67,7 +80,7 @@ def notify_approved(doc):
 		{*approvers(), doc.custom_approval_requested_by or doc.owner} - {frappe.session.user, "Administrator"},
 		"Sales Order",
 		doc.name,
-		_("Export order {0} ({1}) approved by {2}").format(
+		_("Sales Order {0} ({1}) approved by {2}").format(
 			doc.name, doc.customer_name, frappe.utils.get_fullname()
 		),
 	)
@@ -76,8 +89,8 @@ def notify_approved(doc):
 def get_draft_order(sales_order, ptype):
 	doc = frappe.get_doc("Sales Order", sales_order)
 	doc.check_permission(ptype)
-	if doc.docstatus != 0 or not doc.get("custom_is_export"):
-		frappe.throw(_("Only a draft export order goes through approval."))
+	if doc.docstatus != 0 or not needs_approval(doc):
+		frappe.throw(_("Only a draft export or project order goes through approval."))
 	return doc
 
 
@@ -86,13 +99,13 @@ def request_approval(sales_order):
 	doc = get_draft_order(sales_order, "write")
 	users = approvers()
 	if not users:
-		frappe.throw(_("Name the Export Order Approvers in Export Tracker Settings first."))
+		frappe.throw(_("Name the Sales Order Approvers in Export Tracker Settings first."))
 	doc.db_set({"custom_approval_status": "Pending Approval", "custom_approval_requested_by": frappe.session.user})
 	notify(
 		users,
 		"Sales Order",
 		doc.name,
-		_("Export order {0} ({1}) is waiting for your approval").format(doc.name, doc.customer_name),
+		_("Sales Order {0} ({1}) is waiting for your approval").format(doc.name, doc.customer_name),
 		_("Any one approver can submit it."),
 	)
 
@@ -111,7 +124,7 @@ def send_back(sales_order, reason):
 		[doc.custom_approval_requested_by],
 		"Sales Order",
 		doc.name,
-		_("Export order {0} ({1}) sent back by {2}").format(
+		_("Sales Order {0} ({1}) sent back by {2}").format(
 			doc.name, doc.customer_name, frappe.utils.get_fullname()
 		),
 		reason,

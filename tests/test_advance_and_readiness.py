@@ -440,12 +440,12 @@ try:
 		frappe.get_doc({"doctype": "User", "email": email, "first_name": email.split("@")[0],
 		                "send_welcome_email": 0, "roles": [{"role": "Sales User"}]}).insert()
 
-	def plain_order(is_export):
+	def plain_order(is_export, project=None, row_project=None):
 		so = frappe.get_doc({
 			"doctype": "Sales Order", "customer": CUSTOMER, "company": COMPANY, "currency": CURRENCY,
-			"conversion_rate": 3.67, "custom_is_export": is_export, "transaction_date": today(),
+			"conversion_rate": 3.67, "custom_is_export": is_export, "project": project, "transaction_date": today(),
 			"delivery_date": add_days(today(), 30),
-			"items": [{"item_code": ITEM.name, "qty": 1, "rate": 100,
+			"items": [{"item_code": ITEM.name, "qty": 1, "rate": 100, "project": row_project,
 			           "delivery_date": add_days(today(), 30)}],
 		})
 		so.flags.ignore_permissions = True
@@ -456,6 +456,10 @@ try:
 	settings.set("order_approvers", [{"user": USER}, {"user": SECOND}])
 	settings.save()
 	export_so, domestic = plain_order(1), plain_order(0)
+	project = frappe.get_doc({"doctype": "Project", "project_name": "ET Approval Test",
+	                          "company": COMPANY}).insert().name
+	on_project, on_row, taken_off = (plain_order(0, project), plain_order(0, row_project=project),
+	                                 plain_order(0, project))
 	as_desk = lambda so: setattr(so.flags, "ignore_permissions", True)  # noqa: E731
 	frappe.set_user(DESK)
 	as_desk(domestic)
@@ -492,6 +496,36 @@ try:
 	amended.docstatus, amended.amended_from = 0, export_so.name
 	amended.insert()
 	check("an amended order is approved again", not amended.custom_approval_status)
+
+	print("\n=== 2.5 a domestic order only when it is on a project ===")
+	frappe.set_user(DESK)
+	for label, so in (("order", on_project), ("row", on_row)):
+		as_desk(so)
+		throws("the desk cannot submit with a project on the %s" % label, so.submit)
+	throws("a domestic order without a project is not sent for approval",
+	       lambda: order_approval.request_approval(plain_order(0).name))
+	order_approval.request_approval(on_project.name)
+	order_approval.request_approval(taken_off.name)
+	check("the approvers are notified of it", all(notifications_for(u, "Sales Order", on_project.name)
+	                                              for u in (USER, SECOND)))
+	taken_off = frappe.get_doc("Sales Order", taken_off.name)
+	as_desk(taken_off)
+	taken_off.project = None
+	taken_off.save()
+	taken_off.submit()
+	check("off the project it submits, with no approval left pending",
+	      taken_off.docstatus == 1 and not taken_off.custom_approval_status)
+	frappe.set_user(SECOND)
+	on_project = frappe.get_doc("Sales Order", on_project.name)
+	as_desk(on_project)
+	on_project.submit()
+	check("an approver approves it", (on_project.custom_approval_status, on_project.custom_approved_by)
+	      == ("Approved", SECOND))
+	check("the requester hears it is approved",
+	      any("approved by" in s for s in notifications_for(DESK, "Sales Order", on_project.name)))
+	check("no export shipment is opened for it",
+	      not frappe.db.exists("Export Shipment", {"sales_order": on_project.name}))
+	frappe.set_user("Administrator")
 
 	# ------------------------------------------------------------ reminders
 	print("\n=== daily reminders ===")

@@ -435,12 +435,13 @@ def get_custom_fields():
 				"allow_on_submit": 1,
 				"module": MODULE,
 			},
-			# who approved the order, when the settings name approvers
+			# who approved the order, when the settings name approvers. Beside the
+			# standard Status, not in the Export tab: a project order has no such tab
 			{
 				"fieldname": "custom_order_approval_section",
 				"label": "Order Approval",
 				"fieldtype": "Section Break",
-				"insert_after": "custom_export_shipment",
+				"insert_after": "advance_payment_status",
 				"depends_on": "eval:doc.custom_approval_status",
 				"module": MODULE,
 			},

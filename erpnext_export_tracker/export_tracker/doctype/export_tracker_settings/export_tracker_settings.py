@@ -19,6 +19,6 @@ class ExportTrackerSettings(Document):
 				_("These approvers cannot submit a Sales Order yet; give them a role that can: {0}").format(
 					", ".join(missing)
 				),
-				title=_("Export Order Approvers"),
+				title=_("Sales Order Approvers"),
 				indicator="orange",
 			)

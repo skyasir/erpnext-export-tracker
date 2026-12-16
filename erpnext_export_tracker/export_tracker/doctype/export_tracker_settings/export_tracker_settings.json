@@ -304,10 +304,10 @@
    "description": "When an export Sales Order is submitted (approved), each matching department gets a readiness record to update with its tentative timeline, and is notified."
   },
   {
-   "description": "Any one of them can approve an export Sales Order; all of them are notified when one is waiting. Only they can submit it. Leave blank to let anyone who can submit a Sales Order do so.",
+   "description": "Every export Sales Order needs approval, and a domestic one when a Project is set on it. Any one of these people can approve; all of them are notified when one is waiting. Only they can submit it. Leave blank to let anyone who can submit a Sales Order do so.",
    "fieldname": "order_approvers",
    "fieldtype": "Table MultiSelect",
-   "label": "Export Order Approvers",
+   "label": "Sales Order Approvers",
    "options": "User Group Member"
   },
   {
