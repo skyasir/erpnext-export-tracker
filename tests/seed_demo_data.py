@@ -207,9 +207,6 @@ else:
 	# -- freight: three forwarders, pick the cheapest landed total
 	add_quotes(ship)
 	ship.cha_quotes[1].is_selected = 1
-	ship.route = "NHAVA SHEVA - APAPA (direct)"
-	ship.route_verified = 1
-	ship.destination_charges = 340
 	ship.booking_no = "BKG-NG-77412"
 	ship.booking_date = today()
 	ship.voyage_no = "241W"

@@ -221,7 +221,11 @@ for host in ("Quotation", "Sales Order", "Sales Invoice"):
 	ours = set(frappe.get_all("Custom Field",
 	           filters={"dt": host, "module": "Export Tracker"}, pluck="fieldname"))
 	stranded = [f for f in ours
-	            if f not in ("custom_is_export", "custom_export_tab", "custom_next_followup_date")
+	            if f not in ("custom_is_export", "custom_export_tab", "custom_next_followup_date",
+	                         # beside the standard Status: project orders have no Export tab
+	                         "custom_order_approval_section", "custom_approval_status",
+	                         "custom_approval_requested_by", "custom_column_break_approval",
+	                         "custom_approved_by", "custom_approved_on")
 	            and f in names and names.index(f) < at]
 	check("%-14s every export field sits inside the tab" % host, not stranded,
 	      stranded or "none")
@@ -229,6 +233,8 @@ for host in ("Quotation", "Sales Order", "Sales Invoice"):
 	# a section that opens collapsed hides the very fields the tab exists to show
 	collapsed = [df.fieldname for df in hmeta.fields
 	             if df.fieldname in ours and df.fieldtype == "Section Break"
+	             # shown once the order enters approval
+	             and df.fieldname != "custom_order_approval_section"
 	             and (df.collapsible or df.depends_on)]
 	check("%-14s export sections open by default" % host, not collapsed,
 	      collapsed or "none")
@@ -473,12 +479,8 @@ ship.status = "Freight Finalised"
 ship.save()
 check("landed total adds every charge line", ship.cha_quotes[0].total_amount == 125,
       ship.cha_quotes[0].total_amount)
-check("route verification is advice, not a wall", ship.stage_index == 2 and not ship.route_verified)
 
 step = ship.get_next_step()
-check("unverified route shows as a recommendation",
-      any("Route" in t["label"] for t in step["todos"]),
-      [t["label"] for t in step["todos"]])
 
 check("closure checklist is currency aware",
       any("Bill of Lading" in c["label"] for c in step["closure"]),

@@ -57,8 +57,7 @@ ROUTE_DIRECT = "Direct through Client"
 LCL = "LCL"
 
 # what the selected forwarder quote carries over to the shipment
-QUOTE_MIRROR = ["atd", "ata", "route", "transshipment_port", "destination_charges",
-                "special_country_charges"]
+QUOTE_MIRROR = ["atd", "ata"]
 ROUTE_BANK = "Through Bank"
 
 EXPORT_UNDER_LUT = "LUT (without IGST)"
@@ -246,8 +245,8 @@ class ExportShipment(Document):
 			if row.vessel and not self.vessel_flight_no:
 				self.vessel_flight_no = row.vessel
 			# the selected forwarder's row and the shipment carry the same actual
-			# dates and route; whichever side was edited in this save wins, and a
-			# blank never wipes a value
+			# dates; whichever side was edited in this save wins, and a blank never
+			# wipes a value
 			for field in QUOTE_MIRROR:
 				mine, theirs = self.get(field), row.get(field)
 				if mine and (self.has_value_changed(field) or not theirs):
@@ -660,14 +659,6 @@ class ExportShipment(Document):
 					hint=_("Compare the quotes on landed cost, transit time and free days."),
 				)
 			)
-			out.append(
-				R(
-					_("Route, transshipment and additional charges verified"),
-					self.route_verified,
-					"route_verified",
-					blocking=False,
-				)
-			)
 
 		elif state == "Dispatch Planned":
 			out.append(R(_("Dispatch Planned On"), self.dispatch_plan_date, "dispatch_plan_date"))
@@ -689,11 +680,10 @@ class ExportShipment(Document):
 						)
 					)
 			if self.form_m_required:
-				out.append(R(_("Form M No"), self.form_m_no, "form_m_no"))
-				# the BA number is printed on the Form M, so the copy is what counts
+				# its number, dates and the BA number are all printed on the Form M,
+				# so the copy is what counts
 				out.append(
-					R(_("Form M copy attached"), self.form_m_attachment, "form_m_attachment",
-					  blocking=False)
+					R(_("Form M copy attached"), self.form_m_attachment, "form_m_attachment")
 				)
 
 		elif state == "Customs Docs Prepared":

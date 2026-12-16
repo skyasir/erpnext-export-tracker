@@ -18,6 +18,7 @@
 </style>
 
 <table class="so">
+	<colgroup><col style="width: 7%;"><col style="width: 41%;"><col style="width: 12%;"><col style="width: 8%;"><col style="width: 14%;"><col style="width: 18%;"></colgroup>
 	<tr><td class="t" colspan="6">SALES ORDER</td></tr>
 	<tr>
 		<td colspan="3">
@@ -57,12 +58,12 @@
 	</tr>
 
 	<tr>
-		<td class="lbl" style="width: 7%;">ITEM NO.</td>
-		<td class="lbl" style="width: 41%;">DESCRIPTION OF GOODS</td>
-		<td class="lbl" style="width: 12%;">QUANTITY</td>
-		<td class="lbl" style="width: 8%;">UOM</td>
-		<td class="lbl" style="width: 14%;">RATE ({{ cur }})</td>
-		<td class="lbl" style="width: 18%;">AMOUNT ({{ cur }})</td>
+		<td class="lbl">ITEM NO.</td>
+		<td class="lbl">DESCRIPTION OF GOODS</td>
+		<td class="lbl">QUANTITY</td>
+		<td class="lbl">UOM</td>
+		<td class="lbl">RATE ({{ cur }})</td>
+		<td class="lbl">AMOUNT ({{ cur }})</td>
 	</tr>
 	{% for item in doc.items %}
 	<tr>

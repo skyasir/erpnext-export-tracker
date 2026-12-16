@@ -153,14 +153,6 @@
   "selected_transit_days",
   "selected_free_days",
   "freight_remarks",
-  "route_section",
-  "route",
-  "transshipment_port",
-  "route_verified",
-  "column_break_route_charges",
-  "inland_haulage_charges",
-  "destination_charges",
-  "special_country_charges",
   "booking_section",
   "booking_no",
   "booking_date",
@@ -1121,50 +1113,6 @@
    "label": "Freight Remarks"
   },
   {
-   "fieldname": "route_section",
-   "fieldtype": "Section Break",
-   "label": "Route & Additional Charges"
-  },
-  {
-   "fieldname": "route",
-   "fieldtype": "Data",
-   "label": "Route"
-  },
-  {
-   "fieldname": "transshipment_port",
-   "fieldtype": "Data",
-   "label": "Transshipment Port"
-  },
-  {
-   "default": "0",
-   "fieldname": "route_verified",
-   "fieldtype": "Check",
-   "label": "Route & Charges Verified"
-  },
-  {
-   "fieldname": "column_break_route_charges",
-   "fieldtype": "Column Break"
-  },
-  {
-   "depends_on": "haulage_required",
-   "fieldname": "inland_haulage_charges",
-   "fieldtype": "Currency",
-   "label": "Inland Haulage Charges",
-   "options": "freight_currency"
-  },
-  {
-   "fieldname": "destination_charges",
-   "fieldtype": "Currency",
-   "label": "Destination Charges",
-   "options": "freight_currency"
-  },
-  {
-   "fieldname": "special_country_charges",
-   "fieldtype": "Currency",
-   "label": "Special Country Charges",
-   "options": "freight_currency"
-  },
-  {
    "fieldname": "booking_section",
    "fieldtype": "Section Break",
    "label": "Container Booking"
@@ -1815,7 +1763,7 @@
    "group": "Readiness"
   }
  ],
- "modified": "2026-12-07 18:00:00.000000",
+ "modified": "2026-12-14 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Shipment",

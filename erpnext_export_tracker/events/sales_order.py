@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from erpnext_export_tracker import order_approval
 from erpnext_export_tracker.notifications import notify, role_users
 from erpnext_export_tracker.parties import field_pairs
 
@@ -42,6 +43,8 @@ def on_submit(doc, method=None):
 	if doc.get("custom_proforma_invoice"):
 		update_ordered_qty(doc)
 		link_proforma_advances(doc)
+
+	order_approval.notify_approved(doc)
 
 	if not doc.get("custom_is_export"):
 		return
