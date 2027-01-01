@@ -15,6 +15,7 @@ under its name, so each event does nothing.
 """
 
 import frappe
+from frappe.model.document import Document
 
 MIRRORED_DOCTYPE = "Sales Order"
 IC_PREFIX = "india_compliance."
@@ -25,7 +26,18 @@ def _ic_handlers(event):
 	return [h for h in handlers if h.startswith(IC_PREFIX)]
 
 
+# Whether an export pays GST is decided on the invoice. The proforma has no
+# such field, and India Compliance reads it as an attribute, so every proforma
+# is handed to it as an export without payment of GST -- what the field said on
+# every proforma before it was removed.
+DECIDED_ON_INVOICE = {"is_export_with_gst": 0}
+
+
 def _run(event, doc, method, *args, **kwargs):
+	if isinstance(doc, Document):
+		for field, value in DECIDED_ON_INVOICE.items():
+			if not doc.meta.has_field(field):
+				setattr(doc, field, value)
 	for handler in _ic_handlers(event):
 		frappe.get_attr(handler)(doc, method, *args, **kwargs)
 

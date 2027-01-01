@@ -9,14 +9,12 @@ frappe.ui.form.on("Sales Invoice", {
 		}
 
 		// pull the exporter defaults so the invoice prints complete
-		frappe.db.get_doc("Export Tracker Settings").then((settings) => {
-			const map = {
-				custom_pre_carriage_by: settings.default_pre_carriage_by,
-				custom_place_of_receipt: settings.default_place_of_receipt,
-				custom_port_of_loading: settings.default_port_of_loading,
-				custom_country_of_origin: settings.default_country_of_origin,
-				custom_goods_description: settings.goods_description,
-			};
+		// from the server: Accounts and Sales may not read the settings themselves
+		frappe.call({
+			method: "erpnext_export_tracker.export_tracker.doctype.export_tracker_settings"
+				+ ".export_tracker_settings.get_invoice_defaults",
+		}).then((r) => {
+			const map = r.message || {};
 			Object.keys(map).forEach((field) => {
 				if (map[field] && !frm.doc[field]) frm.set_value(field, map[field]);
 			});

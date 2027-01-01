@@ -60,7 +60,7 @@
   {
    "fieldname": "rfid_seal_no",
    "fieldtype": "Data",
-   "label": "RFID Seal"
+   "label": "E-Seal (RFID) No"
   },
   {
    "description": "Where the destination's inspection agency seals the container",
@@ -149,7 +149,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-03 18:00:00.000000",
+ "modified": "2027-01-01 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Container",

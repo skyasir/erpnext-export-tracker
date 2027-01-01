@@ -160,14 +160,16 @@ for mode, kind, expected in (("Sea", "LCL", False), ("Sea", "FCL", True),
 	seal_probe.mode, seal_probe.shipment_type = mode, kind
 	check("seals_apply agrees with the form for %s %s" % (mode, kind),
 	      seal_probe.seals_apply() == expected
-	      and visible(seal_probe, "e_seal_no") == expected,
+	      and visible(seal_probe, "e_seal_date") == expected,
 	      "seals_apply=%s visible=%s" % (seal_probe.seals_apply(),
-	                                     visible(seal_probe, "e_seal_no")))
+	                                     visible(seal_probe, "e_seal_date")))
 
 print("\n=== the panel names the same action the workflow does ===")
 wf = frappe.get_doc("Workflow", "Export Shipment Process")
-wf_actions = {t.state: t.action for t in wf.transitions}
-mismatch = [s for s, a in NEXT_ACTION.items() if wf_actions.get(s) != a]
+wf_actions = {}
+for t in wf.transitions:
+	wf_actions.setdefault(t.state, set()).add(t.action)
+mismatch = [s for s, a in NEXT_ACTION.items() if a not in wf_actions.get(s, ())]
 check("NEXT_ACTION matches the workflow's transitions", not mismatch, mismatch or "none")
 check("every state but the last has a next action",
       set(NEXT_ACTION) == set(STATE_ORDER[:-1]),

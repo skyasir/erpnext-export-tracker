@@ -57,10 +57,6 @@
   "incoterm",
   "terms_of_payment",
   "export_under",
-  "etd",
-  "eta",
-  "atd",
-  "ata",
   "remarks_section",
   "remarks",
   "tab_compliance",
@@ -160,8 +156,12 @@
   "column_break_booking",
   "cutoff_date",
   "si_cutoff",
-  "vgm_cutoff",
   "doc_cutoff",
+  "column_break_booking_dates",
+  "etd",
+  "eta",
+  "atd",
+  "ata",
   "container_section",
   "dispatch_plan_date",
   "column_break_container",
@@ -185,11 +185,9 @@
   "port_code",
   "shipping_bill_attachment",
   "eseal_section",
-  "e_seal_no",
   "e_seal_date",
   "e_seal_provider",
   "column_break_eseal",
-  "e_seal_container_no",
   "e_seal_attachment",
   "eway_section",
   "eway_bill_no",
@@ -579,26 +577,11 @@
    "label": "Terms of Payment"
   },
   {
-   "fieldname": "etd",
-   "fieldtype": "Date",
-   "label": "ETD"
-  },
-  {
-   "fieldname": "eta",
-   "fieldtype": "Date",
-   "label": "ETA"
-  },
-  {
-   "description": "Enter on the day the vessel actually sails",
-   "fieldname": "atd",
-   "fieldtype": "Date",
-   "label": "ATD (Actual Departure)"
-  },
-  {
-   "description": "Enter on the day the vessel actually arrives",
-   "fieldname": "ata",
-   "fieldtype": "Date",
-   "label": "ATA (Actual Arrival)"
+   "fieldname": "export_under",
+   "fieldtype": "Select",
+   "label": "Export Under",
+   "options": "\nLUT (without IGST)\nPayment of IGST",
+   "description": "From the proforma; Accounts is told when the Sales Order is submitted"
   },
   {
    "fieldname": "remarks_section",
@@ -934,6 +917,12 @@
    "read_only": 1
   },
   {
+   "fieldname": "advance_percent",
+   "fieldtype": "Percent",
+   "label": "Advance Before Freight (%)",
+   "description": "From the proforma's payment terms. Freight cannot be finalised until this much is received."
+  },
+  {
    "default": "Unpaid",
    "fieldname": "payment_status",
    "fieldtype": "Select",
@@ -1147,14 +1136,37 @@
    "label": "SI Cut-off"
   },
   {
-   "fieldname": "vgm_cutoff",
-   "fieldtype": "Datetime",
-   "label": "VGM Cut-off"
-  },
-  {
    "fieldname": "doc_cutoff",
    "fieldtype": "Datetime",
    "label": "Documentation Cut-off"
+  },
+  {
+   "fieldname": "column_break_booking_dates",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "etd",
+   "fieldtype": "Date",
+   "label": "ETD",
+   "description": "From the selected quote; change it if the booking moved"
+  },
+  {
+   "fieldname": "eta",
+   "fieldtype": "Date",
+   "label": "ETA",
+   "description": "From the selected quote; change it if the booking moved"
+  },
+  {
+   "description": "Enter on the day the vessel actually sails",
+   "fieldname": "atd",
+   "fieldtype": "Date",
+   "label": "ATD (Actual Departure)"
+  },
+  {
+   "description": "Enter on the day the vessel actually arrives",
+   "fieldname": "ata",
+   "fieldtype": "Date",
+   "label": "ATA (Actual Arrival)"
   },
   {
    "collapsible": 1,
@@ -1283,12 +1295,8 @@
    "depends_on": "eval:!(doc.mode == 'Sea' && doc.shipment_type == 'LCL')",
    "fieldname": "eseal_section",
    "fieldtype": "Section Break",
-   "label": "E-Seal / RFID"
-  },
-  {
-   "fieldname": "e_seal_no",
-   "fieldtype": "Data",
-   "label": "E-Seal No"
+   "label": "E-Sealing",
+   "description": "The E-Seal (RFID) number of each container goes in Documents > Containers"
   },
   {
    "fieldname": "e_seal_date",
@@ -1303,11 +1311,6 @@
   {
    "fieldname": "column_break_eseal",
    "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "e_seal_container_no",
-   "fieldtype": "Data",
-   "label": "E-Sealed Container No"
   },
   {
    "fieldname": "e_seal_attachment",
@@ -1740,19 +1743,6 @@
    "hidden": 1,
    "label": "Company Currency",
    "options": "Currency"
-  },
-  {
-   "fieldname": "export_under",
-   "fieldtype": "Select",
-   "label": "Export Under",
-   "options": "\nLUT (without IGST)\nPayment of IGST",
-   "description": "From the proforma; Accounts is told when the Sales Order is submitted"
-  },
-  {
-   "fieldname": "advance_percent",
-   "fieldtype": "Percent",
-   "label": "Advance Before Freight (%)",
-   "description": "From the proforma's payment terms. Freight cannot be finalised until this much is received."
   }
  ],
  "index_web_pages_for_search": 1,
@@ -1763,7 +1753,7 @@
    "group": "Readiness"
   }
  ],
- "modified": "2026-12-14 13:00:00.000000",
+ "modified": "2027-01-01 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Export Shipment",

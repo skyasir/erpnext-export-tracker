@@ -154,7 +154,7 @@ def add_quotes(ship):
 	for cha, fr, local, thc, doc, other, transit, free, vessel, offset in rows:
 		ship.append("cha_quotes", {
 			"cha": cha, "quote_date": today(), "currency": "USD",
-			"container_size": "40 HC", "no_of_containers": 1, "freight_amount": fr, "local_charges": local,
+			"containers_40hc": 1, "freight_amount": fr, "local_charges": local,
 			"thc": thc, "documentation_charges": doc, "other_charges": other,
 			"transit_days": transit, "free_days": free, "vessel": vessel,
 			"etd": add_days(today(), offset), "eta": add_days(today(), offset + transit),
@@ -212,7 +212,6 @@ else:
 	ship.voyage_no = "241W"
 	ship.cutoff_date = add_days(today(), 7)
 	ship.si_cutoff = add_days(today(), 6)
-	ship.vgm_cutoff = add_days(today(), 6)
 	ship.doc_cutoff = add_days(today(), 5)
 	ship.status = "Freight Finalised"
 	ship.save()
@@ -308,10 +307,8 @@ else:
 	ship.shipping_bill_no = "7741209"
 	ship.shipping_bill_date = today()
 	ship.port_code = "INNSA1"
-	ship.e_seal_no = "RFID-IN-88214471"
 	ship.e_seal_date = today()
 	ship.e_seal_provider = "ICEGATE approved vendor - Nashik"
-	ship.e_seal_container_no = "MSCU7734112"
 	ship.eway_bill_no = "381004472190"
 	ship.eway_bill_date = today()
 	ship.eway_validity_date = add_days(today(), 5)
@@ -508,7 +505,7 @@ else:
 	):
 		ship.append("cha_quotes", {
 			"cha": cha, "quote_date": today(), "currency": "USD",
-			"container_size": "40 HC", "no_of_containers": 1, "freight_amount": fr, "local_charges": local,
+			"containers_40hc": 1, "freight_amount": fr, "local_charges": local,
 			"thc": thc, "documentation_charges": doc, "other_charges": other,
 			"transit_days": transit, "free_days": free, "vessel": vessel,
 			"etd": add_days(today(), off), "eta": add_days(today(), off + transit)})

@@ -106,6 +106,7 @@ class Proforma(SellingController):
 		fill_parties(self)
 		self.sync_buyer()
 		self.set_final_destination()
+		self.set_terms_of_payment()
 		self.set_bank_details()
 		self.validate_export_details()
 		# ERPNext builds the schedule on save only for its own order types; a
@@ -272,6 +273,18 @@ class Proforma(SellingController):
 			if not self.get(field) or self.get(field).upper() == previous:
 				self.set(field, country)
 
+	def set_terms_of_payment(self):
+		"""Terms of Payment (printed on the export papers) follows the payment
+		terms template picked on the Terms tab, or the quotation's. Only a blank,
+		or the previous template's name, is replaced: wording somebody typed
+		stays. Mirrors payment_terms_template() in proforma.js."""
+		if not (self.is_export and self.payment_terms_template):
+			return
+		before = self.get_doc_before_save()
+		previous = before.payment_terms_template if before else None
+		if not self.terms_of_payment or self.terms_of_payment == previous:
+			self.terms_of_payment = self.payment_terms_template
+
 	def set_bank_details(self):
 		"""Fill any blank bank field from the settings; typed values are kept."""
 		for field, value in _default_bank_details().items():
@@ -340,6 +353,18 @@ class Proforma(SellingController):
 		if self.status == "Ordered":
 			frappe.throw(_("Every item on this proforma is already ordered."))
 		return make_sales_order(self.name)
+
+
+@frappe.whitelist()
+def make_payment_entry(source_name):
+	"""Create > Payment Entry on the proforma.
+
+	Called with the name rather than the form's copy of the document: Accounts
+	may only read a submitted proforma, and a submitted document posted back from
+	the form is checked for submit rights, so the button failed for Accounts."""
+	proforma = frappe.get_doc("Proforma", source_name)
+	proforma.check_permission("read")
+	return proforma.make_payment_entry()
 
 
 @frappe.whitelist()

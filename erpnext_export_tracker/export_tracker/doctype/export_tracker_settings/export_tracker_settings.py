@@ -22,3 +22,18 @@ class ExportTrackerSettings(Document):
 				title=_("Sales Order Approvers"),
 				indicator="orange",
 			)
+
+
+@frappe.whitelist()
+def get_invoice_defaults():
+	"""The exporter defaults an export invoice prints. Sent by the server because
+	the people raising invoices (Accounts, Sales) may not read these settings."""
+	frappe.has_permission("Sales Invoice", "create", throw=True)
+	settings = frappe.get_cached_doc("Export Tracker Settings")
+	return {
+		"custom_pre_carriage_by": settings.default_pre_carriage_by,
+		"custom_place_of_receipt": settings.default_place_of_receipt,
+		"custom_port_of_loading": settings.default_port_of_loading,
+		"custom_country_of_origin": settings.default_country_of_origin,
+		"custom_goods_description": settings.goods_description,
+	}

@@ -1762,7 +1762,8 @@
    "allow_on_submit": 1,
    "fieldname": "terms_of_payment",
    "fieldtype": "Data",
-   "label": "Terms of Payment"
+   "label": "Terms of Payment",
+   "description": "Filled from the Payment Terms Template on the Terms tab, or the quotation. Change the wording here if the papers should read differently."
   },
   {
    "allow_on_submit": 1,
@@ -2472,7 +2473,7 @@
    "link_fieldname": "custom_proforma"
   }
  ],
- "modified": "2026-12-08 15:00:00.000000",
+ "modified": "2027-01-01 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Export Tracker",
  "name": "Proforma",
@@ -2541,7 +2542,7 @@
   }
  ],
  "row_format": "Dynamic",
- "search_fields": "customer,customer_name,transaction_date,sales_order",
+ "search_fields": "customer,customer_name,transaction_date",
  "show_name_in_global_search": 1,
  "sort_field": "creation",
  "sort_order": "DESC",

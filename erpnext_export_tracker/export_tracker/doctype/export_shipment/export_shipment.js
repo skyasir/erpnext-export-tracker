@@ -7,13 +7,14 @@
 const QUOTE_CHARGES = ["freight_amount", "local_charges", "thc", "documentation_charges",
 	"haulage_charges", "other_charges", "destination_charges", "special_country_charges"];
 
-// "2 x 40' HC Container" or "LCL 12.5 CBM / 3400 KGS"
+// "2 x 40 FT, 1 x 20 FT" or "LCL 12.5 CBM / 3400 KGS"; mirrors quote_containers()
+const QUOTE_SIZES = [["containers_20ft", "20 FT"], ["containers_32ft", "32 FT"],
+	["containers_40ft", "40 FT"], ["containers_40hc", "40 FT HC"]];
 function containers_text(q) {
-	if (q.container_size === "LCL") {
-		return `LCL ${flt(q.lcl_cbm)} CBM / ${flt(q.lcl_weight)} KGS`;
-	}
-	if (q.container_size) return `${cint(q.no_of_containers) || 1} x ${q.container_size}`;
-	return "-";
+	if (q.is_lcl) return `LCL ${flt(q.lcl_cbm)} CBM / ${flt(q.lcl_weight)} KGS`;
+	return QUOTE_SIZES.filter(([f]) => cint(q[f]))
+		.map(([f, label]) => `${cint(q[f])} x ${label}`)
+		.join(", ") || "-";
 }
 
 frappe.ui.form.on("Export Shipment", {
@@ -50,7 +51,10 @@ frappe.ui.form.on("Export Shipment", {
 	},
 
 	destination_country(frm) {
-		render_country_note(frm);
+		frappe.call({
+			method: "erpnext_export_tracker.export_tracker.doctype.export_shipment.export_shipment.get_country_note",
+			args: { country: frm.doc.destination_country || "" },
+		}).then((r) => render_country_note(frm, r.message.lines));
 	},
 
 	// choosing a template is choosing its documents
@@ -140,8 +144,11 @@ function fetch_payments(frm) {
 		freeze_message: __("Looking for receipts against the order and invoice..."),
 	}).then((r) => {
 		if (!r || !r.message) return;
-		const { added, found } = r.message;
+		const { added, updated, found } = r.message;
 		frm.refresh_field("payments");
+		// the rows are only on the form until it is saved; without this the form
+		// looked saved and the next action reloaded it, dropping them
+		if (added || updated) frm.dirty();
 		if (!found) {
 			frappe.msgprint(__("No submitted receipts are booked against this shipment's order or invoice yet."));
 			return;
@@ -236,10 +243,12 @@ function closure_html(frm, d) {
 		</div>`;
 }
 
-function render_country_note(frm) {
+function render_country_note(frm, lines) {
 	const field = frm.get_field("country_requirement_html");
 	if (!field) return;
-	if (!frm.doc.country_profile) {
+	// worked out on the server: Accounts may open the shipment but not the profiles
+	lines = lines === undefined ? frm.doc.__onload?.country_note : lines;
+	if (!lines) {
 		field.$wrapper.html(
 			`${STYLE}<div class="et-blank">${__(
 				"No country profile for this destination. Add one under Export Country Profile to drive its checklist and compliance flags."
@@ -247,15 +256,9 @@ function render_country_note(frm) {
 		);
 		return;
 	}
-	frappe.db.get_doc("Export Country Profile", frm.doc.country_profile).then((p) => {
-		const bits = [];
-		if (p.special_requirement) bits.push(frappe.utils.escape_html(p.special_requirement));
-		if (p.inspection_required)
-			bits.push(__("Inspection: {0}", [frappe.utils.escape_html(p.inspection_agency || "TBD")]));
-		if (p.form_m_required) bits.push(__("Form M needed before dispatch."));
-		if (p.haulage_required) bits.push(__("Inland haulage after the discharge port."));
-		field.$wrapper.html(`${STYLE}<div class="et-note">${bits.join("<br>")}</div>`);
-	});
+	field.$wrapper.html(
+		`${STYLE}<div class="et-note">${lines.map((l) => frappe.utils.escape_html(l)).join("<br>")}</div>`
+	);
 }
 
 // ---------------------------------------------------------------------------
@@ -474,7 +477,6 @@ function set_indicators(frm) {
 	}
 	for (const [label, value] of [
 		[__("SI cut-off"), frm.doc.si_cutoff],
-		[__("VGM cut-off"), frm.doc.vgm_cutoff],
 		[__("Doc cut-off"), frm.doc.doc_cutoff],
 	]) {
 		if (!value || frm.doc.stage_index >= 6) continue;
