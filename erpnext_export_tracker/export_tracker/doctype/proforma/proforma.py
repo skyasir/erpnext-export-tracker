@@ -356,6 +356,18 @@ class Proforma(SellingController):
 
 
 @frappe.whitelist()
+def make_payment_entry(source_name):
+	"""Create > Payment Entry on the proforma.
+
+	Called with the name rather than the form's copy of the document: Accounts
+	may only read a submitted proforma, and a submitted document posted back from
+	the form is checked for submit rights, so the button failed for Accounts."""
+	proforma = frappe.get_doc("Proforma", source_name)
+	proforma.check_permission("read")
+	return proforma.make_payment_entry()
+
+
+@frappe.whitelist()
 def make_sales_order(source_name, target_doc=None):
 	"""The order the proforma turned into.
 

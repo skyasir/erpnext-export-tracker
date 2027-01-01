@@ -31,10 +31,13 @@ frappe.ui.form.on("Proforma", {
 					__("Advance of {0} pending. The Sales Order can be raised once Accounts books it.",
 						[format_currency(pending, frm.doc.currency)]),
 					"orange", true);
-				frm.add_custom_button(__("Payment Reminder"), () => send_payment_reminder(frm, pending),
-					__("Payment"));
-				frm.add_custom_button(__("Notify Accounts (SWIFT)"), () => notify_accounts(frm),
-					__("Payment"));
+				// the export desk's actions; Accounts only reads the proforma
+				if (frm.perm[0]?.write) {
+					frm.add_custom_button(__("Payment Reminder"), () => send_payment_reminder(frm, pending),
+						__("Payment"));
+					frm.add_custom_button(__("Notify Accounts (SWIFT)"), () => notify_accounts(frm),
+						__("Payment"));
+				}
 			} else {
 				frm.add_custom_button(__("Sales Order"), () => make_sales_order(frm), __("Create"));
 				frm.page.set_inner_btn_group_as_primary(__("Create"));
@@ -143,7 +146,11 @@ function notify_accounts(frm) {
 
 // 2.2.2: Accounts books the inward remittance against the proforma
 function make_payment_entry(frm) {
-	frm.call({ doc: frm.doc, method: "make_payment_entry", freeze: true }).then((r) => {
+	frappe.call({
+		method: "erpnext_export_tracker.export_tracker.doctype.proforma.proforma.make_payment_entry",
+		args: { source_name: frm.doc.name },
+		freeze: true,
+	}).then((r) => {
 		const doc = frappe.model.sync(r.message)[0];
 		frappe.set_route("Form", doc.doctype, doc.name);
 	});

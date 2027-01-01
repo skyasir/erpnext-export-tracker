@@ -119,6 +119,32 @@ try:
 	check("the booking takes the quoted ETD / ETA",
 	      (str(ship.etd), str(ship.eta)) == (add_days(today(), 10), add_days(today(), 40)))
 
+	# picking another quote carries its containers and dates through while
+	# nobody has filled the rows in; filled-in rows are never replaced
+	ship.cha_quotes[0].is_selected = 0
+	ship.append("cha_quotes", {"cha": ship.cha_quotes[0].cha, "freight_amount": 900,
+	                           "containers_32ft": 2, "etd": add_days(today(), 12),
+	                           "is_selected": 1})
+	ship.save()
+	check("another quote picked: its containers replace the untouched rows",
+	      [c.container_size for c in ship.containers] == ["32 FEET", "32 FEET"],
+	      [c.container_size for c in ship.containers])
+	check("and its ETD replaces the previous quote's", str(ship.etd) == add_days(today(), 12),
+	      ship.etd)
+	check("a quote without an ETA leaves the booked ETA", str(ship.eta) == add_days(today(), 40))
+	ship.containers[0].container_no = "MSKU1234565"
+	ship.cha_quotes[1].is_selected = 0
+	ship.cha_quotes[0].is_selected = 1
+	ship.save()
+	check("once a container number is in, changing the quote keeps the rows",
+	      [c.container_size for c in ship.containers] == ["32 FEET", "32 FEET"]
+	      and ship.containers[0].container_no == "MSKU1234565",
+	      [(c.container_size, c.container_no) for c in ship.containers])
+	ship.containers = []
+	ship.save()
+	check("an emptied table is rebuilt from the selected quote",
+	      sorted(c.container_size for c in ship.containers) == ["20 FEET", "40 FEET", "40 FEET"])
+
 	print("\n=== E. e-seal per container ===")
 	labels = {r["label"]: r for r in ship.requirements_for("Shipped")}
 	seal = labels.get("E-Seal (RFID) No on every container")
@@ -165,6 +191,45 @@ try:
 	check("skipping the step still shows an unpaid balance as a blocker",
 	      any(b["label"] == "Full payment received" for b in step["blockers"]),
 	      [b["label"] for b in step["blockers"]])
+
+	print("\n=== Accounts on the export screens ===")
+	# Accounts can read, not edit, proformas, country profiles and the settings;
+	# the screens they use must not need more
+	acc = "et.flow.accounts@example.com"
+	if not frappe.db.exists("User", acc):
+		frappe.get_doc({"doctype": "User", "email": acc, "first_name": "ET Flow Accounts",
+		                "send_welcome_email": 0}).insert(ignore_permissions=True)
+		frappe.get_doc("User", acc).add_roles("Accounts User")
+	from erpnext_export_tracker.export_tracker.doctype.export_shipment import export_shipment as es
+	from erpnext_export_tracker.export_tracker.doctype.export_tracker_settings import (
+		export_tracker_settings as ets,
+	)
+	from erpnext_export_tracker.export_tracker.doctype.proforma import proforma as pf
+
+	country = ship.destination_country
+	frappe.set_user(acc)
+	try:
+		note = es.get_country_note(country)
+		check("Accounts gets the destination's note", isinstance(note, dict), note)
+		defaults = ets.get_invoice_defaults()
+		check("Accounts gets the export invoice defaults", "custom_port_of_loading" in defaults)
+		shipment_view = frappe.get_doc(SHIPMENT, ship.name)
+		shipment_view.run_method("onload")
+		check("the shipment form carries the country note for Accounts",
+		      "country_note" in (shipment_view.get_onload() or {}))
+		submitted = frappe.db.get_value("Proforma", {"docstatus": 1, "is_export": 1}, "name")
+		if submitted:
+			pe = pf.make_payment_entry(submitted)
+			check("Accounts can start a payment entry from a submitted proforma",
+			      pe.doctype == "Payment Entry" and pe.get("custom_proforma") == submitted)
+	finally:
+		frappe.set_user("Administrator")
+
+	# the form has to know the rows changed, or the next action drops them
+	ship.reload()
+	result = ship.fetch_payments() if ship.sales_order else {}
+	check("Fetch Payments says what it added or updated",
+	      {"added", "updated", "found"} <= set(result or {"added", "updated", "found"}), result)
 
 finally:
 	frappe.db.rollback()

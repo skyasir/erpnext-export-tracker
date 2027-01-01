@@ -91,6 +91,10 @@ class ExportShipment(Document):
 		current = self.state_index()
 		if self.stage_index != current:
 			self.stage_index = current
+		# the destination's requirements for the Compliance tab, worked out here
+		# so that whoever may open the shipment sees them (Accounts cannot read
+		# the country profiles themselves)
+		self.set_onload("country_note", country_note(self.country_profile))
 
 	def validate(self):
 		self.set_defaults_from_order()
@@ -267,22 +271,30 @@ class ExportShipment(Document):
 			self.freight_currency = row.currency or self.freight_currency
 			self.selected_transit_days = row.transit_days
 			self.selected_free_days = row.free_days
+			# what was selected at the last save: picking another quote, or
+			# changing the selected quote's containers, carries the change through
+			before = self.get_doc_before_save()
+			previous = next((q for q in (before.cha_quotes if before else []) if q.is_selected), None)
+			changed = previous and (previous.name, previous.containers) != (row.name, row.containers)
+
 			# the quoted schedule is where the booking starts; the booking's own
-			# dates are kept under Container Booking
-			self.etd = self.etd or row.etd
-			self.eta = self.eta or row.eta
+			# dates are kept under Container Booking. A date still equal to the
+			# previous quote's follows the new one; a date somebody changed stays.
+			for field in ("etd", "eta"):
+				same_as_before = changed and previous.get(field) and (
+					getdate(self.get(field)) == getdate(previous.get(field)))
+				if not self.get(field) or same_as_before:
+					self.set(field, row.get(field) or self.get(field))
 			if row.vessel and not self.vessel_flight_no:
 				self.vessel_flight_no = row.vessel
+
 			# the booked containers become the rows, numbered at loading:
-			# 2 x 40 FT and 1 x 20 FT are three rows
-			if not self.containers:
-				if row.is_lcl:
-					self.append("containers", {"container_size": LCL, "cbm": row.lcl_cbm,
-					                           "gross_weight": row.lcl_weight})
-				else:
-					for field, size in QUOTE_SIZES.items():
-						for _i in range(cint(row.get(field))):
-							self.append("containers", {"container_size": size})
+			# 2 x 40 FT and 1 x 20 FT are three rows. Rows nobody has filled in
+			# yet are rebuilt when the selection changes; filled-in rows stay.
+			if not self.containers or (changed and self.containers_untouched()):
+				self.containers = []
+				for values in quote_container_rows(row):
+					self.append("containers", values)
 		else:
 			self.selected_cha = None
 			self.selected_freight_amount = 0
@@ -292,6 +304,19 @@ class ExportShipment(Document):
 	# ------------------------------------------------------------------
 	# containers and packing -- one source of truth for four documents
 	# ------------------------------------------------------------------
+	def containers_untouched(self):
+		"""True while every container row is still as a quote built it: no
+		number, seal, packages or weights typed in."""
+		typed = ("container_no", "seal_no", "line_seal_no", "rfid_seal_no", "sgs_seal_no",
+		         "no_of_packages", "net_weight", "vgm_weight", "weighbridge", "weighing_slip_no")
+		for c in self.containers:
+			if any(c.get(f) for f in typed):
+				return False
+			# an LCL row carries the quoted volume and weight; a box does not
+			if c.container_size != LCL and (flt(c.gross_weight) or flt(c.cbm)):
+				return False
+		return True
+
 	def sync_containers(self):
 		"""Every packing line has to name a container that is in the table."""
 		known = {c.container_no for c in self.containers if c.container_no}
@@ -443,9 +468,11 @@ class ExportShipment(Document):
 
 		# a row listed before Accounts entered the XAR picks it up; one typed
 		# on the shipment is kept
+		updated = 0
 		for row in self.payments:
-			if row.payment_entry and not row.xar_no:
-				row.update(remittance.get(row.payment_entry, {}))
+			if row.payment_entry and not row.xar_no and remittance.get(row.payment_entry):
+				row.update(remittance[row.payment_entry])
+				updated += 1
 
 		known = {r.payment_entry for r in self.payments if r.payment_entry}
 		added = 0
@@ -473,7 +500,7 @@ class ExportShipment(Document):
 			known.add(row.payment_entry)
 			added += 1
 
-		return {"added": added, "found": len(rows)}
+		return {"added": added, "updated": updated, "found": len(rows)}
 
 	# ------------------------------------------------------------------
 	# payment -- drives the bank closure gate
@@ -1182,6 +1209,17 @@ def requirement(label, ok, fieldname=None, hint=None, blocking=True):
 	}
 
 
+def quote_container_rows(row):
+	"""The container rows a freight quote books: one per box, or one LCL row."""
+	if row.is_lcl:
+		return [{"container_size": LCL, "cbm": row.lcl_cbm, "gross_weight": row.lcl_weight}]
+	return [
+		{"container_size": size}
+		for field, size in QUOTE_SIZES.items()
+		for _i in range(cint(row.get(field)))
+	]
+
+
 def quote_containers(row):
 	"""'2 x 40 FT, 1 x 20 FT', or the LCL load."""
 	if row.get("is_lcl"):
@@ -1226,6 +1264,32 @@ def read_attachment(file_url):
 	except Exception:
 		frappe.log_error(title="Export document pack", message=frappe.get_traceback())
 		return None, None
+
+
+def country_note(profile):
+	"""The country profile's requirements, one line each, for the form."""
+	if not profile:
+		return None
+	p = frappe.get_cached_doc("Export Country Profile", profile)
+	lines = []
+	if p.special_requirement:
+		lines.append(p.special_requirement)
+	if p.inspection_required:
+		lines.append(_("Inspection: {0}").format(p.inspection_agency or "TBD"))
+	if p.form_m_required:
+		lines.append(_("Form M needed before dispatch."))
+	if p.haulage_required:
+		lines.append(_("Inland haulage after the discharge port."))
+	return lines
+
+
+@frappe.whitelist()
+def get_country_note(country):
+	"""The note for a destination picked on the form, before the save sets the
+	profile. Open to anyone who may read shipments."""
+	frappe.has_permission("Export Shipment", "read", throw=True)
+	profile = profile_name(country)
+	return {"profile": profile, "lines": country_note(profile)}
 
 
 def profile_name(country):

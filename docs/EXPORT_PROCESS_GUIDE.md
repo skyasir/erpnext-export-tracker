@@ -649,8 +649,14 @@ Or tick **Selected** on a row directly. Either way the parent fields **Selected
 CHA**, **Selected Freight**, **Transit Days** and **Free Days** mirror it
 automatically, the vessel and ETA copy across if the shipment does not have them
 yet, and ticking a second row clears the first. The quoted ETD and ETA fill the
-shipment's ETD and ETA when those are blank, and the containers it quoted for become rows in the shipment's **Containers** table (one
-per container, size filled in, number blank) when that table is still empty.
+shipment's ETD and ETA, and the containers it quoted for become rows in the shipment's **Containers** table (one
+per container, size filled in, number blank).
+
+Change your mind and select another quote, and its containers and dates replace
+the previous quote's, as long as nobody has filled the container rows in yet
+and the dates are still the ones the previous quote gave. Once a container
+number, seal or weight is entered, the rows stay as they are; a date someone
+changed stays too.
 
 > **Gates:**
 > - Two rows selected → *"Only one CHA quote can be marked as Selected. Rows 1, 2 are all selected."*
@@ -664,7 +670,7 @@ per container, size filled in, number blank) when that table is still empty.
 > until that share of the order has been received, so a *100% advance* order is
 > fully paid before Freight & Booking. An advance booked on the Proforma counts
 > towards it, and *Payment → Fetch Payments* lists it with the XAR from the
-> receipt.
+> receipt. The fetched rows show as *Not Saved* until you save the shipment.
 
 ---
 
