@@ -287,7 +287,7 @@ ACTIVE_STATES = [
 
 
 def cutoffs_approaching(days=3):
-	"""Vessel, SI, VGM and documentation cut-offs.
+	"""Vessel, SI and documentation cut-offs.
 
 	A missed cut-off rolls the whole shipment to the next vessel, so this is the
 	one alert the desk cannot afford to read late.
@@ -299,11 +299,9 @@ def cutoffs_approaching(days=3):
 		or_filters=[
 			["cutoff_date", "between", [today(), horizon]],
 			["si_cutoff", "between", [today(), horizon]],
-			["vgm_cutoff", "between", [today(), horizon]],
 			["doc_cutoff", "between", [today(), horizon]],
 		],
-		fields=["name", "customer_name", "booking_no", "cutoff_date", "si_cutoff", "vgm_cutoff",
-		        "doc_cutoff"],
+		fields=["name", "customer_name", "booking_no", "cutoff_date", "si_cutoff", "doc_cutoff"],
 		limit=100,
 	)
 	if not rows:
@@ -315,7 +313,7 @@ def cutoffs_approaching(days=3):
 	return [
 		table(
 			"Cut-offs within {0} day(s)".format(days),
-			["Shipment", "Customer", "Booking", "Gate", "SI", "VGM", "Docs"],
+			["Shipment", "Customer", "Booking", "Gate", "SI", "Docs"],
 			[
 				[
 					link("Export Shipment", r.name),
@@ -323,7 +321,6 @@ def cutoffs_approaching(days=3):
 					r.booking_no or "-",
 					when(r.cutoff_date),
 					when(r.si_cutoff),
-					when(r.vgm_cutoff),
 					when(r.doc_cutoff),
 				]
 				for r in rows

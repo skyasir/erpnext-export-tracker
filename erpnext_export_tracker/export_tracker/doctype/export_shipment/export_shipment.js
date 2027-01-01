@@ -7,13 +7,14 @@
 const QUOTE_CHARGES = ["freight_amount", "local_charges", "thc", "documentation_charges",
 	"haulage_charges", "other_charges", "destination_charges", "special_country_charges"];
 
-// "2 x 40' HC Container" or "LCL 12.5 CBM / 3400 KGS"
+// "2 x 40 FT, 1 x 20 FT" or "LCL 12.5 CBM / 3400 KGS"; mirrors quote_containers()
+const QUOTE_SIZES = [["containers_20ft", "20 FT"], ["containers_32ft", "32 FT"],
+	["containers_40ft", "40 FT"], ["containers_40hc", "40 FT HC"]];
 function containers_text(q) {
-	if (q.container_size === "LCL") {
-		return `LCL ${flt(q.lcl_cbm)} CBM / ${flt(q.lcl_weight)} KGS`;
-	}
-	if (q.container_size) return `${cint(q.no_of_containers) || 1} x ${q.container_size}`;
-	return "-";
+	if (q.is_lcl) return `LCL ${flt(q.lcl_cbm)} CBM / ${flt(q.lcl_weight)} KGS`;
+	return QUOTE_SIZES.filter(([f]) => cint(q[f]))
+		.map(([f, label]) => `${cint(q[f])} x ${label}`)
+		.join(", ") || "-";
 }
 
 frappe.ui.form.on("Export Shipment", {
@@ -474,7 +475,6 @@ function set_indicators(frm) {
 	}
 	for (const [label, value] of [
 		[__("SI cut-off"), frm.doc.si_cutoff],
-		[__("VGM cut-off"), frm.doc.vgm_cutoff],
 		[__("Doc cut-off"), frm.doc.doc_cutoff],
 	]) {
 		if (!value || frm.doc.stage_index >= 6) continue;

@@ -233,8 +233,7 @@ check("every shared field sits in the same section", not misplaced,
 for fieldname, where in (("place_of_supply", "SEC:Billing Address"),
                          ("billing_address_gstin", "SEC:Billing Address"),
                          ("company_gstin", "SEC:Company Address"),
-                         ("tax_category", "SEC:Taxes"),
-                         ("is_export_with_gst", "SEC:customer_section")):
+                         ("tax_category", "SEC:Taxes")):
 	check("%-22s sits where the order puts it" % fieldname,
 	      proforma_layout.get(fieldname) == where,
 	      "%s (order: %s)" % (proforma_layout.get(fieldname), order_layout.get(fieldname)))

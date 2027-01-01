@@ -106,6 +106,7 @@ class Proforma(SellingController):
 		fill_parties(self)
 		self.sync_buyer()
 		self.set_final_destination()
+		self.set_terms_of_payment()
 		self.set_bank_details()
 		self.validate_export_details()
 		# ERPNext builds the schedule on save only for its own order types; a
@@ -271,6 +272,18 @@ class Proforma(SellingController):
 		for field in ("final_destination", "country_of_final_destination"):
 			if not self.get(field) or self.get(field).upper() == previous:
 				self.set(field, country)
+
+	def set_terms_of_payment(self):
+		"""Terms of Payment (printed on the export papers) follows the payment
+		terms template picked on the Terms tab, or the quotation's. Only a blank,
+		or the previous template's name, is replaced: wording somebody typed
+		stays. Mirrors payment_terms_template() in proforma.js."""
+		if not (self.is_export and self.payment_terms_template):
+			return
+		before = self.get_doc_before_save()
+		previous = before.payment_terms_template if before else None
+		if not self.terms_of_payment or self.terms_of_payment == previous:
+			self.terms_of_payment = self.payment_terms_template
 
 	def set_bank_details(self):
 		"""Fill any blank bank field from the settings; typed values are kept."""

@@ -72,13 +72,15 @@ try:
 	check("containers sit on the Documents tab, ahead of the checklist",
 	      order.index("tab_documents") < order.index("containers_section")
 	      < order.index("pre_shipment_section"))
-	for field in ("atd", "ata", "route", "transshipment_port", "destination_charges",
-	              "special_country_charges", "container_size", "no_of_containers", "lcl_cbm"):
+	for field in ("etd", "eta", "route", "transshipment_port", "destination_charges",
+	              "special_country_charges", "containers_20ft", "containers_32ft",
+	              "containers_40ft", "containers_40hc", "is_lcl", "lcl_cbm"):
 		check("the forwarder quote carries %s" % field, bool(quote_meta.get_field(field)))
+	for field in ("atd", "ata", "container_size", "no_of_containers"):
+		check("the forwarder quote no longer has %s" % field, not quote_meta.get_field(field))
 	check("the old free-text quote container type is removed",
 	      not quote_meta.get_field("container_type"))
-	check("the quote's vessel date is replaced by ATD / ATA",
-	      not quote_meta.get_field("vessel_date"))
+	check("the quote's vessel date is gone", not quote_meta.get_field("vessel_date"))
 
 	# ------------------------------------------------------------ behaviour
 	print("\n=== a shipment through the changed steps ===")
@@ -93,9 +95,9 @@ try:
 	cha = frappe.db.get_value("Supplier", {}, "name")
 	ship.append("cha_quotes", {
 		"cha": cha, "currency": "USD", "freight_amount": 2000, "local_charges": 100,
-		"destination_charges": 300, "special_country_charges": 50, "container_size": "40 HC", "no_of_containers": 2,
+		"destination_charges": 300, "special_country_charges": 50, "containers_40hc": 2, "containers_20ft": 1,
 		"route": "NHAVA - LOME - APAPA", "transshipment_port": "LOME",
-		"etd": today(), "atd": add_days(today(), 1), "is_selected": 1,
+		"etd": today(), "is_selected": 1,
 	})
 	ship.insert()
 
@@ -103,27 +105,27 @@ try:
 	check("landed total includes destination and special charges", row.total_amount == 2450,
 	      row.total_amount)
 	check("the selected quote's ETD reaches the shipment", str(ship.etd) == today(), ship.etd)
-	check("the selected quote's ATD reaches the shipment", str(ship.atd) == add_days(today(), 1),
-	      ship.atd)
+	check("the quote reads 1 x 20 FT, 2 x 40 FT HC", row.containers == "1 x 20 FT, 2 x 40 FT HC",
+	      row.containers)
 	check("route and additional charges are on the quote only",
 	      row.route == "NHAVA - LOME - APAPA" and row.transshipment_port == "LOME"
 	      and not any(meta.get_field(f) for f in (
 	          "route_section", "route", "transshipment_port", "route_verified",
 	          "inland_haulage_charges", "destination_charges", "special_country_charges")))
-	check("the quote's booking becomes one unnumbered container row each",
-	      [(r.container_size, r.container_no) for r in ship.containers] == [("40 HC", None)] * 2,
+	check("each booked container becomes an unnumbered row of its size",
+	      [(r.container_size, r.container_no) for r in ship.containers]
+	      == [("20 FEET", None), ("40 HC", None), ("40 HC", None)],
 	      [(r.container_size, r.container_no) for r in ship.containers])
-	check("two planned containers count as two", ship.container_summary().no_of_containers == 2,
+	check("three planned containers count as three", ship.container_summary().no_of_containers == 3,
 	      ship.container_summary().no_of_containers)
 	ship.loading_date = today()
 	check("loading waits until every planned container is numbered",
 	      not [r for r in ship.requirements_for("Container Loaded")
 	           if r["label"] == "Container No(s)"][0]["ok"])
 	ship.loading_date = None
-	check("container and quote sizes include 32 FEET and LCL",
+	check("container sizes include 32 FEET and LCL",
 	      all(x in frappe.get_meta("Export Container").get_field("container_size").options
-	          for x in ("32 FEET", "LCL"))
-	      and "LCL" in quote_meta.get_field("container_size").options)
+	          for x in ("32 FEET", "LCL")))
 	check("packing lines sit in the same section as the containers",
 	      order.index("containers") < order.index("packing_items") < order.index("pre_shipment_section")
 	      and not [f for f in order[order.index("containers"):order.index("packing_items")]
@@ -131,8 +133,7 @@ try:
 
 	ship.ata = add_days(today(), 30)
 	ship.save()
-	check("an ATA typed on the shipment goes back to the selected quote",
-	      str(ship.cha_quotes[0].ata) == add_days(today(), 30), ship.cha_quotes[0].ata)
+	check("the ATA is kept on the shipment", str(ship.ata) == add_days(today(), 30), ship.ata)
 
 	# at loading the planned rows get their numbers, seals and weights
 	ship.containers[0].update({"container_no": "TEST1234567", "line_seal_no": "LS-1",
@@ -143,7 +144,7 @@ try:
 	ship.save()
 	cs = ship.container_summary()
 	check("totals are added up from the Containers table (the LCL row is not a container)",
-	      cs.net_weight == 1500 and cs.no_of_packages == 15 and cs.no_of_containers == 2,
+	      cs.net_weight == 1500 and cs.no_of_packages == 15 and cs.no_of_containers == 3,
 	      (cs.net_weight, cs.no_of_packages, cs.no_of_containers))
 	check("the line seals come from the container rows", cs.line_seals == "LS-1, LS-2", cs.line_seals)
 	ship.mode = "Air"

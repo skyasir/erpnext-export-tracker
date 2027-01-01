@@ -56,8 +56,21 @@ ROUTE_DIRECT = "Direct through Client"
 # a part load: one container row with its volume, but no container of our own
 LCL = "LCL"
 
-# what the selected forwarder quote carries over to the shipment
-QUOTE_MIRROR = ["atd", "ata"]
+# a quote's container count per size, and the size each becomes in the
+# Containers table
+QUOTE_SIZES = {
+	"containers_20ft": "20 FEET",
+	"containers_32ft": "32 FEET",
+	"containers_40ft": "40 FEET",
+	"containers_40hc": "40 HC",
+}
+
+# the carriage agreed on the proforma; the shipment starts from it
+PROFORMA_CARRIAGE = ("mode", "shipment_type", "port_of_loading", "incoterm", "terms_of_payment")
+
+# with the whole value paid in advance there is no balance to wait for after
+# the documents go, so Docs Submitted moves straight on to the XAR
+PAYMENT_STEP = "Payment Received"
 ROUTE_BANK = "Through Bank"
 
 EXPORT_UNDER_LUT = "LUT (without IGST)"
@@ -125,7 +138,7 @@ class ExportShipment(Document):
 		if not so:
 			return
 
-		self.set_payment_terms_from_proforma(so.custom_proforma_invoice)
+		self.set_defaults_from_proforma(so.custom_proforma_invoice)
 
 		self.customer = self.customer or so.customer
 		self.customer_name = self.customer_name or so.customer_name
@@ -142,19 +155,32 @@ class ExportShipment(Document):
 		if not self.consignee_name:
 			self.consignee_name = so.customer_name
 
-	def set_payment_terms_from_proforma(self, proforma):
-		"""The advance asked for, LUT or IGST and the destination come from the
-		proforma; an order raised without one reads India Compliance's
-		export-with-GST flag, and the customer's country stands in for the
-		destination."""
+	def set_defaults_from_proforma(self, proforma):
+		"""The advance asked for, LUT or IGST, the destination and the carriage
+		(mode, FCL / LCL, port of loading, terms of delivery and of payment) come
+		from the proforma, so nothing agreed there is picked again here. Only
+		blanks are filled: what the desk changed on the shipment stays. An order
+		raised without a proforma reads India Compliance's export-with-GST flag,
+		and the customer's country stands in for the destination."""
 		pi = (
 			frappe.db.get_value(
-				"Proforma", proforma, ["advance_percent", "export_under", "destination_country"],
+				"Proforma", proforma,
+				["advance_percent", "export_under", "destination_country", *PROFORMA_CARRIAGE],
 				as_dict=True,
 			)
 			if proforma
 			else None
 		)
+		if pi:
+			for field in PROFORMA_CARRIAGE:
+				value = pi.get(field)
+				df = self.meta.get_field(field)
+				# a choice the shipment does not offer (a courier proforma) stays out
+				if not value or (df.fieldtype == "Select" and value not in (df.options or "").split("\n")):
+					continue
+				# Mode defaults to Sea on a new shipment; the proforma's answer wins
+				if not self.get(field) or (self.is_new() and field == "mode"):
+					self.set(field, value)
 		if pi and self.advance_percent is None:
 			self.advance_percent = pi.advance_percent
 		# the goods' destination, which is not always where the customer sits
@@ -221,6 +247,7 @@ class ExportShipment(Document):
 		selected = []
 		for row in self.cha_quotes:
 			row.total_amount = quote_total(row)
+			row.containers = quote_containers(row)
 			if not row.currency:
 				row.currency = self.freight_currency or self.currency
 			if row.is_selected:
@@ -240,27 +267,22 @@ class ExportShipment(Document):
 			self.freight_currency = row.currency or self.freight_currency
 			self.selected_transit_days = row.transit_days
 			self.selected_free_days = row.free_days
+			# the quoted schedule is where the booking starts; the booking's own
+			# dates are kept under Container Booking
 			self.etd = self.etd or row.etd
 			self.eta = self.eta or row.eta
 			if row.vessel and not self.vessel_flight_no:
 				self.vessel_flight_no = row.vessel
-			# the selected forwarder's row and the shipment carry the same actual
-			# dates; whichever side was edited in this save wins, and a blank never
-			# wipes a value
-			for field in QUOTE_MIRROR:
-				mine, theirs = self.get(field), row.get(field)
-				if mine and (self.has_value_changed(field) or not theirs):
-					row.set(field, mine)
-				elif theirs:
-					self.set(field, theirs)
-			# the booked size becomes the container rows, numbered at loading
-			if row.container_size and not self.containers:
-				if row.container_size == LCL:
+			# the booked containers become the rows, numbered at loading:
+			# 2 x 40 FT and 1 x 20 FT are three rows
+			if not self.containers:
+				if row.is_lcl:
 					self.append("containers", {"container_size": LCL, "cbm": row.lcl_cbm,
 					                           "gross_weight": row.lcl_weight})
 				else:
-					for _i in range(max(cint(row.no_of_containers), 1)):
-						self.append("containers", {"container_size": row.container_size})
+					for field, size in QUOTE_SIZES.items():
+						for _i in range(cint(row.get(field))):
+							self.append("containers", {"container_size": size})
 		else:
 			self.selected_cha = None
 			self.selected_freight_amount = 0
@@ -591,6 +613,18 @@ class ExportShipment(Document):
 		except ValueError:
 			return 0
 
+	def paid_in_advance(self):
+		"""Terms of 100% advance: nothing is left to collect after shipment.
+		Mirrors the conditions on the workflow's Docs Submitted transitions."""
+		return flt(self.advance_percent) >= 100
+
+	def stage_path(self):
+		"""The stages this shipment goes through. Paid in advance, there is no
+		Payment Received step; a shipment already sitting there keeps it."""
+		if self.paid_in_advance() and self.status != PAYMENT_STEP:
+			return [s for s in STATE_ORDER if s != PAYMENT_STEP]
+		return list(STATE_ORDER)
+
 	def reached(self, state):
 		return self.state_index() >= STATE_ORDER.index(state)
 
@@ -736,7 +770,7 @@ class ExportShipment(Document):
 			out += [
 				R(_("Shipping Bill No"), self.shipping_bill_no, "shipping_bill_no"),
 				R(_("Shipping Bill Date"), self.shipping_bill_date, "shipping_bill_date"),
-				R(_("ETD"), self.etd, "etd"),
+				R(_("ETD"), self.etd, "etd", hint=_("Freight & Booking > Container Booking.")),
 			]
 			if self.payment_route == ROUTE_LC:
 				out.append(
@@ -756,7 +790,11 @@ class ExportShipment(Document):
 				)
 			)
 			if self.shipment_type == "FCL":
-				out.append(R(_("E-Seal / RFID No"), self.e_seal_no, "e_seal_no", blocking=False))
+				boxes = [c for c in self.containers if c.container_size not in (LCL, "Other")]
+				out.append(
+					R(_("E-Seal (RFID) No on every container"),
+					  boxes and all(c.rfid_seal_no for c in boxes), "containers", blocking=False)
+				)
 			out.append(R(_("E-Way Bill No"), self.eway_bill_no, "eway_bill_no", blocking=False))
 
 		elif state == "Post-Shipment Docs Prepared":
@@ -813,7 +851,8 @@ class ExportShipment(Document):
 					_("Full payment received"),
 					self.payment_status == "Fully Paid",
 					"outstanding_amount",
-					hint=_("Outstanding on this shipment is {0}.").format(
+					hint=_("Outstanding on this shipment is {0}. Once Accounts has booked the "
+					       "receipt, use Payment > Fetch Payments.").format(
 						frappe.utils.fmt_money(self.outstanding_amount, currency=self.currency)
 					),
 				)
@@ -922,30 +961,41 @@ class ExportShipment(Document):
 	def get_next_step(self):
 		"""Everything the guidance panel draws: where the shipment is, what the
 		next workflow action is called, and exactly what is still missing."""
-		index = self.state_index()
-		next_state = STATE_ORDER[index + 1] if index + 1 < len(STATE_ORDER) else None
+		path = self.stage_path()
+		current = STATE_ORDER[self.state_index()]
+		index = path.index(current)
+		next_state = path[index + 1] if index + 1 < len(path) else None
 
 		pending = []
 		if next_state:
-			pending = [r for r in self.requirements_for(next_state) if not r["ok"]]
+			# a skipped step's gate still holds (validate checks every state
+			# passed), so the panel lists it too
+			between = STATE_ORDER[STATE_ORDER.index(current) + 1 : STATE_ORDER.index(next_state) + 1]
+			for state in between:
+				pending += [r for r in self.requirements_for(state) if not r["ok"]]
 
 		# advice the desk skipped on the way here is still advice -- carry the
 		# unmet non-blocking items of the current stage forward rather than
 		# letting them disappear the moment the shipment moves on
-		carried = [r for r in self.requirements_for(STATE_ORDER[index]) if not r["ok"]]
+		carried = [r for r in self.requirements_for(current) if not r["ok"]]
 		seen = {r["label"] for r in pending}
 		pending += [r for r in carried if not r["blocking"] and r["label"] not in seen]
+
+		next_action = NEXT_ACTION.get(current)
+		if next_state and next_state != STATE_ORDER[STATE_ORDER.index(current) + 1]:
+			# the workflow offers the next step's own action
+			next_action = NEXT_ACTION.get(PAYMENT_STEP)
 
 		return {
 			"stages": [
 				{"state": state, "done": i < index, "current": i == index}
-				for i, state in enumerate(STATE_ORDER)
+				for i, state in enumerate(path)
 			],
-			"current_state": STATE_ORDER[index],
+			"current_state": current,
 			"current_index": index,
-			"total_stages": len(STATE_ORDER),
+			"total_stages": len(path),
 			"next_state": next_state,
-			"next_action": NEXT_ACTION.get(STATE_ORDER[index]),
+			"next_action": next_action,
 			"blockers": [r for r in pending if r["blocking"]],
 			"todos": [r for r in pending if not r["blocking"]],
 			"closure": self.closure_requirements(),
@@ -1130,6 +1180,17 @@ def requirement(label, ok, fieldname=None, hint=None, blocking=True):
 		"hint": hint,
 		"blocking": bool(blocking),
 	}
+
+
+def quote_containers(row):
+	"""'2 x 40 FT, 1 x 20 FT', or the LCL load."""
+	if row.get("is_lcl"):
+		return _("LCL {0} CBM / {1} KGS").format(f"{flt(row.lcl_cbm):g}", f"{flt(row.lcl_weight):g}")
+	labels = {"containers_20ft": "20 FT", "containers_32ft": "32 FT",
+	          "containers_40ft": "40 FT", "containers_40hc": "40 FT HC"}
+	return ", ".join(
+		f"{cint(row.get(field))} x {label}" for field, label in labels.items() if cint(row.get(field))
+	)
 
 
 def quote_total(row):

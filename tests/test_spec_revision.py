@@ -51,8 +51,8 @@ check("e-seals hide on a sea LCL",
 check("FOB value now on the invoice", frappe.db.has_column("Sales Invoice", "custom_fob_value"))
 
 q = frappe.get_meta("Export CHA Quote")
-check("CHA quote has vessel line, ATD and ATA",
-      all(q.get_field(f) for f in ("vessel_line", "atd", "ata")))
+check("CHA quote has vessel line and the quoted ETD / ETA",
+      all(q.get_field(f) for f in ("vessel_line", "etd", "eta")))
 check("CHA quote currency defaults to USD", q.get_field("currency").default == "USD")
 c = frappe.get_meta("Export Container")
 check("container has line / RFID / SGS seals",

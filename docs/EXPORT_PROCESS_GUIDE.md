@@ -151,6 +151,10 @@ No new roles are created. The workflow uses the standard ones:
 | Accounts User | payment confirmation, XAR, bank submission |
 | Accounts Manager | EBRC generation |
 
+The closure steps (payment confirmation, XAR, bank submission, EBRC) are open to
+the export desk (Sales User) as well as Accounts, and both can edit the shipment
+at those stages.
+
 ---
 
 ### 0.6b Where the export fields are on an order or invoice
@@ -374,6 +378,14 @@ choose **Export Under**: *LUT (without IGST)* or *Payment of IGST*. Accounts is
 told which one when the Sales Order is submitted. Submit the Proforma and send
 it to the client.
 
+**Terms of Payment** (printed on the export papers) fills itself from the
+**Payment Terms Template** on the *Terms* tab, or the quotation's. Change the
+wording if the papers should read differently; a typed wording is kept. Whether
+the export goes with payment of GST is decided on the export invoice, not here.
+
+Mode, **Shipment Type**, **Port of Loading**, Incoterm and Terms of Payment are
+carried from the Proforma onto the Export Shipment when the order is submitted.
+
 **The advance before the order.** Tick **Is Advance** on each Payment Term
 that is paid before the order (e.g. *30% Advance*). Its rows on a Proforma's
 payment schedule come in ticked, and you can tick or untick any row. On the
@@ -488,7 +500,7 @@ Sales Order; the settings warn when one of them cannot.
 
 1. creates an **Export Shipment** (`EXP-SHP-YYYY-#####`) at status **Order Confirmed**
 2. copies consignee, buyer, port of discharge, final destination and payment terms onto it
-3. fills pre-carriage, place of receipt, port of loading and country of origin from Settings
+3. copies mode, shipment type, port of loading, Incoterm and terms of payment from the Proforma; anything still blank (pre-carriage, place of receipt, port of loading, country of origin) comes from Settings
 4. ticks **Insurance Applicable** automatically if the Incoterm is CIF or CIP
 5. writes the shipment name back into **Export Shipment** on the Sales Order
 6. treats the submission as the order's **approval**: every department listed
@@ -516,6 +528,12 @@ duplicates.
 ## Part 5 — Indent
 
 Replaces the Excel indent.
+
+The indent is **optional**. It is the production sheet for the factory (technical
+specification per item, production and management sign-off). The shipment does
+not wait for it: *Approve Indent* passes when no indent is linked, because the
+Sales Order approval already covers the commercial side. Use it only when
+production needs a separate confirmation.
 
 ### Step 5.1 — Generate it
 **Who:** Sales User · **Where:** submitted Sales Order → *Create → Export Indent*
@@ -612,9 +630,9 @@ pencil) and in the Compare dialog below.
 | In the row editor | |
 |---|---|
 | Quote Date, Currency | what they quoted |
-| Containers | **Container Type** — 20 FEET, 32 FEET (Nepal and Bhutan by road), 40 FEET, 40 HC or LCL — with the **No of Containers**, or for LCL the **Volume (CBM)** and **Weight (KGS)**. A mixed load is quoted as one row per size |
+| Containers | How many boxes of each size: **20 FT**, **32 FT** (Nepal and Bhutan by road), **40 FT**, **40 FT HC** — e.g. 2 × 40 FT and 1 × 20 FT on the same quote. Tick **LCL (Part Load)** instead for a part load and give the **Volume (CBM)** and **Weight (KGS)**. The grid shows the mix, e.g. *1 x 20 FT, 2 x 40 FT* |
 | Charges | Ocean / Air Freight, Local Charges, THC, Documentation, Haulage, Other Charges — the SOP's charge lines, totalled into Landed Total as you type |
-| Schedule & Terms | Vessel, Vessel Line, ETD, ETA, Transit Days, Free Days, and **ATD** / **ATA** — the actual departure and arrival, entered on the day they happen |
+| Schedule & Terms | Vessel, Vessel Line, Transit Days, **Quoted ETD**, **Quoted ETA**, Free Days — the forwarder's offer. The booked and actual dates live on the shipment under *Container Booking* |
 | Route & Additional Charges | Route, Transshipment Port, **Destination Charges** and **Special Country Charges** — both added into the Landed Total |
 | Decision | Selected, Remarks |
 
@@ -630,9 +648,8 @@ on *Select* picks that forwarder and closes the dialog.
 Or tick **Selected** on a row directly. Either way the parent fields **Selected
 CHA**, **Selected Freight**, **Transit Days** and **Free Days** mirror it
 automatically, the vessel and ETA copy across if the shipment does not have them
-yet, and ticking a second row clears the first. The selected row's **ATD**,
-**ATA** are kept in step with the shipment — enter them on either and the other
-follows — and the containers it quoted for become rows in the shipment's **Containers** table (one
+yet, and ticking a second row clears the first. The quoted ETD and ETA fill the
+shipment's ETD and ETA when those are blank, and the containers it quoted for become rows in the shipment's **Containers** table (one
 per container, size filled in, number blank) when that table is still empty.
 
 > **Gates:**
@@ -671,18 +688,21 @@ are part of the quote's landed total and are not entered anywhere else.
 **Where:** Export Shipment → *Freight & Booking* → **Container Booking**
 
 Record **Booking No**, **Booking Date** and **Voyage No** — the vessel name is
-already on the Overview tab — then the four deadlines that decide whether the
+already on the Overview tab — then the three deadlines that decide whether the
 cargo makes this sailing:
 
 | Cut-off | What it gates |
 |---|---|
 | **Gate / Cargo Cut-off** | the container has to be inside the terminal |
 | **SI Cut-off** | shipping instructions to the line |
-| **VGM Cut-off** | verified gross mass declaration |
 | **Documentation Cut-off** | the line's paperwork |
 
 Within three days of any of them the shipment shows a **red or amber indicator**
-at the top of the form, and the daily reminder mails the desk. Confirm size, type
+at the top of the form, and the daily reminder mails the desk.
+
+The sailing dates sit in the same section: **ETD** and **ETA** (filled from the
+selected quote; change them if the booking moved) and **ATD** / **ATA**, the actual
+departure and arrival, entered on the day they happen. Confirm size, type
 and availability, then check the **Containers** table under *Containers &
 Packing* on the *Documents* tab — one row per container with its size (20 FEET,
 32 FEET, 40 FEET, 40 HC), or one LCL row with the volume and weight. The rows the
@@ -857,7 +877,7 @@ the pre-shipment checklist; the shipment's totals are worked out from it. An air
 or courier consignment gets one row with size **Other** for its packages and
 weights, and is not asked for container numbers or seals at loading.
 
-The customs seal goes under **E-Seal / RFID** (step 9.3). VGM and Form 13 are
+The e-seal number goes on each container row (**E-Seal (RFID) No**, step 9.3). VGM and Form 13 are
 rows in the pre-shipment document list.
 
 ### Step 9.2 — Advance
@@ -868,8 +888,8 @@ rows in the pre-shipment document list.
 > missing.
 
 ### Step 9.3 — E-seal the container
-Follow the online e-sealing procedure, then record **E-Seal No** and
-**E-Sealed On**.
+Follow the online e-sealing procedure, then record the **E-Seal (RFID) No** on
+each container row and **E-Sealed On** under *E-Sealing*.
 
 ### Step 9.4 — Optional: Delivery Note
 If you move stock with a Delivery Note, tick `Is Export` on it and set
@@ -964,17 +984,17 @@ will not block the save, but it stays on the panel until it is done.
 | Port Code | needed again at bank submission |
 | Let Export Order Date | when LEO is granted |
 | Shipping Bill Copy | the filed document |
-| ETD / ETA / ATD / ATA, Vessel / Flight No | on the Overview tab. Enter the ATD and ATA on the day they happen. Once the ETD or ETA has passed without them, the shipment appears in the daily mail until they are entered |
+| ETD / ETA / ATD / ATA | under *Freight & Booking → Container Booking*. Enter the ATD and ATA on the day they happen. Once the ETD or ETA has passed without them, the shipment appears in the daily mail until they are entered |
 
 The customs **Examination Report** is attached on its row in the pre-shipment
 document list.
 
 ### Step 11.3 — E-sealing after the shipping bill
-**Where:** Export Shipment → *Documents* → **E-Seal / RFID**
+**Where:** Export Shipment → *Documents* → **E-Sealing** and the **Containers** table
 
 Only for FCL — the block hides itself for LCL, where the line's own seal applies.
-Record the **E-Seal No**, date, provider/site, the container it went on, and the
-portal confirmation. Missing on an FCL shipment it shows as a recommendation, not
+Record the **E-Seal (RFID) No** on each container row, and the date,
+provider/site and portal confirmation under *E-Sealing*. Missing on an FCL shipment it shows as a recommendation, not
 a wall.
 
 ### Step 11.4 — E-way bill
@@ -1183,7 +1203,11 @@ EBRC, as a recommendation rather than a hard refusal — an EBRC that genuinely
 arrived should never be blocked by a filing gap.
 
 ### Step 16.1 — Confirm payment received
-**Who:** Accounts User · *Actions → Confirm Payment Received*. Status → **Payment Received**.
+**Who:** Accounts User or the export desk · *Actions → Confirm Payment Received*. Status → **Payment Received**.
+
+Only when a balance was due after shipment. A shipment paid **100% in advance**
+skips this step: from *Docs Submitted* the next action is **Generate XAR**, and
+the stage bar leaves Payment Received out.
 
 > **Gate:** *"Bank closure cannot start before the final payment is received.
 > Outstanding on this shipment is $ 2,422.00."*
@@ -1315,7 +1339,7 @@ Shipment, Export Indent, the status board and the pending-documents report.
 One job runs each day and emails two audiences:
 
 **Sales role** — export quotations awaiting follow-up; pre-shipment documents not
-ready with ETD inside the alert window; **vessel, SI, VGM and documentation
+ready with ETD inside the alert window; **vessel, SI and documentation
 cut-offs within three days**; **Form M still missing** and **inspections not
 closed out**; **draft BLs the client has not approved two days after sailing**; **weekly
 production updates more than a week old**; LCs approaching expiry or last shipment
@@ -1342,10 +1366,11 @@ above, so the information is never lost, only the email.
 | Container Loaded | Mark Shipped | Shipped | Sales User |
 | Shipped | Prepare Post-Shipment Docs | Post-Shipment Docs Prepared | Sales User |
 | Post-Shipment Docs Prepared | Submit Documents | Docs Submitted | Sales Manager |
-| Docs Submitted | Confirm Payment Received | Payment Received | Accounts User |
-| Payment Received | Generate XAR | XAR Generated | Accounts User |
-| XAR Generated | Complete Bank Submission | Bank Submission Done | Accounts User |
-| Bank Submission Done | Generate EBRC | EBRC Generated | Accounts Manager |
+| Docs Submitted | Confirm Payment Received | Payment Received | Accounts User, Sales User — only when advance is below 100% |
+| Docs Submitted | Generate XAR | XAR Generated | Accounts User, Sales User — only when paid 100% in advance |
+| Payment Received | Generate XAR | XAR Generated | Accounts User, Sales User |
+| XAR Generated | Complete Bank Submission | Bank Submission Done | Accounts User, Sales User |
+| Bank Submission Done | Generate EBRC | EBRC Generated | Accounts Manager, Sales User |
 
 ---
 
@@ -1400,7 +1425,7 @@ mail.
 | Stage | What it asks for |
 |---|---|
 | Customs Docs Prepared | product certificate and COC drafts confirmed by the client, for an inspection in *Our Scope* |
-| Shipped | CHA checklist approved · E-Seal / RFID No (FCL only) · E-Way Bill No |
+| Shipped | CHA checklist approved · E-Seal (RFID) No on every container (FCL only) · E-Way Bill No |
 | Post-Shipment Docs Prepared | ATD entered · Client approved the draft BL |
 | Docs Submitted | Courier address confirmed, when originals are required |
 | EBRC Generated | the currency-specific closure checklist — Invoice + Shipping Bill + BL, or Shipping Bill + Invoice + LR for INR |

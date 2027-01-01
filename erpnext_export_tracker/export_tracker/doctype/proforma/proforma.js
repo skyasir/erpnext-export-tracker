@@ -47,6 +47,18 @@ frappe.ui.form.on("Proforma", {
 
 	onload(frm) {
 		frm.__destination = frm.doc.destination_country;
+		frm.__terms_template = frm.doc.payment_terms_template;
+	},
+
+	// Terms of Payment follows the template on the Terms tab; mirrors
+	// set_terms_of_payment() in the controller
+	payment_terms_template(frm) {
+		const previous = frm.__terms_template;
+		frm.__terms_template = frm.doc.payment_terms_template;
+		if (!frm.doc.is_export || !frm.doc.payment_terms_template) return;
+		if (!frm.doc.terms_of_payment || frm.doc.terms_of_payment === previous) {
+			frm.set_value("terms_of_payment", frm.doc.payment_terms_template);
+		}
 	},
 
 	// Show the default bank details on a new proforma; any of them can be changed

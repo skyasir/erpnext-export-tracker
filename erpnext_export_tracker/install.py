@@ -6,36 +6,48 @@ MODULE = "Export Tracker"
 EXPORT_INVOICE_SERIES = "EXP/.###"
 
 # (state, allow_edit_role, style)
+# (state, roles that may edit in it, style). The export desk and Accounts both
+# work the closure: each step is gated on data (receipts booked, XAR, EBRC), so
+# who presses the button does not change what it checks.
 STATES = [
-	("Order Confirmed", "Sales User", "Warning"),
-	("Indent Approved", "Sales Manager", "Warning"),
-	("Freight Finalised", "Sales User", "Warning"),
-	("Dispatch Planned", "Sales User", "Warning"),
-	("Customs Docs Prepared", "Sales User", "Info"),
-	("Container Loaded", "Sales User", "Info"),
-	("Shipped", "Sales User", "Info"),
-	("Post-Shipment Docs Prepared", "Sales User", "Info"),
-	("Docs Submitted", "Sales Manager", "Info"),
-	("Payment Received", "Accounts User", "Success"),
-	("XAR Generated", "Accounts User", "Success"),
-	("Bank Submission Done", "Accounts User", "Success"),
-	("EBRC Generated", "Accounts Manager", "Success"),
+	("Order Confirmed", ("Sales User",), "Warning"),
+	("Indent Approved", ("Sales Manager",), "Warning"),
+	("Freight Finalised", ("Sales User",), "Warning"),
+	("Dispatch Planned", ("Sales User",), "Warning"),
+	("Customs Docs Prepared", ("Sales User",), "Info"),
+	("Container Loaded", ("Sales User",), "Info"),
+	("Shipped", ("Sales User",), "Info"),
+	("Post-Shipment Docs Prepared", ("Sales User",), "Info"),
+	("Docs Submitted", ("Sales Manager", "Accounts User"), "Info"),
+	("Payment Received", ("Accounts User", "Sales User"), "Success"),
+	("XAR Generated", ("Accounts User", "Sales User"), "Success"),
+	("Bank Submission Done", ("Accounts User", "Sales User"), "Success"),
+	("EBRC Generated", ("Accounts Manager", "Sales User"), "Success"),
 ]
 
-# (state, action, next_state, allowed_role)
+# Paid 100% in advance there is no balance to confirm after the documents go,
+# so Docs Submitted goes straight to the XAR (ExportShipment.paid_in_advance).
+BALANCE_AFTER_SHIPMENT = "(doc.advance_percent or 0) < 100"
+PAID_IN_ADVANCE = "(doc.advance_percent or 0) >= 100"
+CLOSURE = ("Accounts User", "Sales User")
+
+# (state, action, next_state, allowed roles, condition)
 TRANSITIONS = [
-	("Order Confirmed", "Approve Indent", "Indent Approved", "Sales Manager"),
-	("Indent Approved", "Finalise Freight", "Freight Finalised", "Sales User"),
-	("Freight Finalised", "Plan Dispatch", "Dispatch Planned", "Sales User"),
-	("Dispatch Planned", "Prepare Customs Docs", "Customs Docs Prepared", "Sales User"),
-	("Customs Docs Prepared", "Confirm Loading", "Container Loaded", "Sales User"),
-	("Container Loaded", "Mark Shipped", "Shipped", "Sales User"),
-	("Shipped", "Prepare Post-Shipment Docs", "Post-Shipment Docs Prepared", "Sales User"),
-	("Post-Shipment Docs Prepared", "Submit Documents", "Docs Submitted", "Sales Manager"),
-	("Docs Submitted", "Confirm Payment Received", "Payment Received", "Accounts User"),
-	("Payment Received", "Generate XAR", "XAR Generated", "Accounts User"),
-	("XAR Generated", "Complete Bank Submission", "Bank Submission Done", "Accounts User"),
-	("Bank Submission Done", "Generate EBRC", "EBRC Generated", "Accounts Manager"),
+	("Order Confirmed", "Approve Indent", "Indent Approved", ("Sales Manager",), None),
+	("Indent Approved", "Finalise Freight", "Freight Finalised", ("Sales User",), None),
+	("Freight Finalised", "Plan Dispatch", "Dispatch Planned", ("Sales User",), None),
+	("Dispatch Planned", "Prepare Customs Docs", "Customs Docs Prepared", ("Sales User",), None),
+	("Customs Docs Prepared", "Confirm Loading", "Container Loaded", ("Sales User",), None),
+	("Container Loaded", "Mark Shipped", "Shipped", ("Sales User",), None),
+	("Shipped", "Prepare Post-Shipment Docs", "Post-Shipment Docs Prepared", ("Sales User",), None),
+	("Post-Shipment Docs Prepared", "Submit Documents", "Docs Submitted", ("Sales Manager",), None),
+	("Docs Submitted", "Confirm Payment Received", "Payment Received", CLOSURE,
+	 BALANCE_AFTER_SHIPMENT),
+	("Docs Submitted", "Generate XAR", "XAR Generated", CLOSURE, PAID_IN_ADVANCE),
+	("Payment Received", "Generate XAR", "XAR Generated", CLOSURE, None),
+	("XAR Generated", "Complete Bank Submission", "Bank Submission Done", CLOSURE, None),
+	("Bank Submission Done", "Generate EBRC", "EBRC Generated", ("Accounts Manager", "Sales User"),
+	 None),
 ]
 
 WORKFLOW_NAME = "Export Shipment Process"
@@ -701,7 +713,7 @@ def make_workflow_masters():
 				{"doctype": "Workflow State", "workflow_state_name": state, "style": style}
 			).insert(ignore_permissions=True)
 
-	for _state, action, _next, _role in TRANSITIONS:
+	for _state, action, _next, _roles, _condition in TRANSITIONS:
 		if not frappe.db.exists("Workflow Action Master", action):
 			frappe.get_doc(
 				{"doctype": "Workflow Action Master", "workflow_action_name": action}
@@ -718,24 +730,41 @@ def make_workflow():
 	wf.workflow_state_field = "status"
 	wf.is_active = 1
 	wf.send_email_alert = 0
-
-	# states[0] is the initial state for new documents -- keep Order Confirmed first
-	for state, role, _style in STATES:
-		wf.append("states", {"state": state, "doc_status": "0", "allow_edit": role})
-
-	for state, action, next_state, role in TRANSITIONS:
-		wf.append(
-			"transitions",
-			{
-				"state": state,
-				"action": action,
-				"next_state": next_state,
-				"allowed": role,
-				"allow_self_approval": 1,
-			},
-		)
-
+	add_workflow_rows(wf)
 	wf.insert(ignore_permissions=True)
+
+
+def add_workflow_rows(wf):
+	"""Append whatever state and transition rows the workflow does not have.
+
+	Rows a site already has are left as they are, so a role somebody changed
+	by hand stays changed; the condition on a transition is ours to keep right.
+	"""
+	# states[0] is the initial state for new documents -- keep Order Confirmed first
+	have = {(r.state, r.allow_edit) for r in wf.states}
+	for state, roles, _style in STATES:
+		for role in roles:
+			if (state, role) not in have:
+				wf.append("states", {"state": state, "doc_status": "0", "allow_edit": role})
+
+	rows = {(r.state, r.action, r.next_state, r.allowed): r for r in wf.transitions}
+	for state, action, next_state, roles, condition in TRANSITIONS:
+		for role in roles:
+			row = rows.get((state, action, next_state, role))
+			if row:
+				row.condition = condition
+				continue
+			wf.append(
+				"transitions",
+				{
+					"state": state,
+					"action": action,
+					"next_state": next_state,
+					"allowed": role,
+					"condition": condition,
+					"allow_self_approval": 1,
+				},
+			)
 
 
 # ----------------------------------------------------------------------
@@ -1116,6 +1145,10 @@ GST_SOURCE = {
 	"Sales Order Item": "Proforma Item",
 }
 
+# whether GST is paid on an export is decided when invoicing, not on the
+# proforma (proforma_gst treats every proforma as without it)
+NOT_ON_PROFORMA = {"is_export_with_gst"}
+
 
 def make_gst_custom_fields():
 	"""Mirror India Compliance's sales GST fields onto the proforma.
@@ -1146,14 +1179,15 @@ def make_gst_custom_fields():
 			if not target:
 				continue
 			for df in definitions:
+				if target == "Proforma" and df.get("fieldname") in NOT_ON_PROFORMA:
+					continue
 				field = dict(df)
 				field["module"] = MODULE
 				fields.setdefault(target, []).append(field)
 				anchors_for.setdefault(target, source)
 
 	# reverse charge is a separate set India Compliance only creates while the
-	# matching GST Setting is on, and the "Is Export With Payment of GST" field
-	# anchors to it -- without it that field has nowhere to sit
+	# matching GST Setting is on
 	try:
 		from india_compliance.gst_india.constants.custom_fields import (
 			SALES_REVERSE_CHARGE_FIELDS,
